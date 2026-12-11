@@ -1,0 +1,12 @@
+ftfy
+numpy
+pandas
+omegaconf
+regex
+scikit-learn
+submitit
+termcolor
+torch
+torchmetrics
+torchvision
+transformers
