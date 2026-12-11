@@ -18,17 +18,16 @@ base_model: facebook/dinov3-vitl16-pretrain-lvd1689m
 
 ## A foundation model for plant vision
 
-Pl@ntDINO is a plant-specialized self-supervised vision foundation model for
+Pl@ntDINO is a powerful visual foundation for the living world — built to see
+the details that make plants different. It delivers versatile features for
 species identification, disease recognition, herbarium analysis, vegetation
-plots, segmentation, detection, and counting. It is designed to provide strong
-features across plant tasks without fixing a taxonomy or requiring a task-
-specific classifier.
+plots, segmentation, detection, and counting.
 
-This work builds on the DINOv3 architecture, self-distillation method, and
-open-source implementation from Meta AI. The PlantDINO contribution is the
-plant-domain training, plant-adapted augmentation and normalization, dense-
-feature recovery recipe, and broad plant benchmark. Please cite both PlantDINO
-and DINOv3 when using this model.
+Trained with plant imagery and a plant-specialized recipe built on DINOv3,
+Pl@ntDINO brings fine-grained botanical knowledge to self-supervised vision.
+The result is a reusable model for biodiversity monitoring, ecological
+research, agriculture, and any plant task where labels are scarce and visual
+detail matters.
 
 **Paper:** TMLR submission; arXiv preprint link coming soon.  
 **Model:** [PlantNet/plantdinov3-vitl-290m](https://huggingface.co/PlantNet/plantdinov3-vitl-290m)  
@@ -67,20 +66,17 @@ inputs = {key: value.to(device) for key, value in inputs.items()}
 with torch.inference_mode():
     outputs = model(**inputs)
 
-n_reg = model.config.num_register_tokens  # 4
 global_embedding = outputs.pooler_output
-register_tokens = outputs.last_hidden_state[:, 1 : 1 + n_reg]
-patch_tokens = outputs.last_hidden_state[:, 1 + n_reg :]
+patch_tokens = outputs.last_hidden_state[:, 1 + model.config.num_register_tokens :]
 
 print(global_embedding.shape)  # (1, 1024)
-print(register_tokens.shape)    # (1, 4, 1024)
 print(patch_tokens.shape)       # (1, N, 1024)
 ```
 
-The token sequence is `[CLS] + 4 register tokens + patch tokens`. The global
-embedding is useful for retrieval and linear or few-shot probes. Patch tokens
-can be reshaped to the input patch grid for dense prediction; with a 512×512
-input and a 16-pixel patch size, the grid contains 32×32 = 1024 patch tokens.
+The global embedding is useful for retrieval and linear or few-shot probes.
+Patch tokens can be reshaped to the input patch grid for dense prediction; with
+a 512×512 input and a 16-pixel patch size, the grid contains 32×32 = 1024 patch
+tokens.
 
 The plant preprocessing statistics used by the model are:
 

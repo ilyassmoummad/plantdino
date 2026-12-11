@@ -1,46 +1,62 @@
-# 🌿 PlantDINO
+# 🌿 Pl@ntDINO
 
 ## A plant-specialized vision foundation model for biodiversity and agriculture
 
-PlantDINO brings the representation quality of modern self-supervised vision
-models into the visual world of plants: species identification, disease
-recognition, herbarium analysis, vegetation plots, segmentation, detection, and
-counting.
+Pl@ntDINO is a powerful visual foundation for the living world — built to see
+the details that make plants different. From species identification and disease
+recognition to herbarium analysis, vegetation plots, segmentation, detection,
+and counting, it turns one model into a versatile engine for plant science.
 
-This project builds on the scientific method, model architecture, and training
-infrastructure of [DINOv3](https://github.com/facebookresearch/dinov3) from
-Meta AI. It is not intended to obscure that foundation: please cite DINOv3 and
-PlantDINO together when using this work.
+Trained with plant imagery and a plant-specialized recipe built on
+[DINOv3](https://github.com/facebookresearch/dinov3), Pl@ntDINO brings
+fine-grained botanical knowledge to self-supervised vision. Its features are
+ready for biodiversity monitoring, ecological research, agriculture, and any
+plant task where labels are scarce and visual detail matters.
 
-> **PlantDINO is a research contribution built on DINOv3, not merely a code
-> fork.** The project adapts self-supervised training to plant imagery with
-> plant-domain normalization, augmentations, PlantCLEF training recipes, FSDP
-> checkpoint compatibility, and a plant benchmark/evaluation suite.
+> **One model. Any plant vision task.**
 
 **Paper:** TMLR submission and arXiv preprint — *link will be added here when
 the preprint is public*  
 **Model:** [PlantNet/plantdinov3-vitl-290m](https://huggingface.co/PlantNet/plantdinov3-vitl-290m)  
-**Code:** this repository
+
+![Pl@ntDINO benchmark overview](assets/figures/teaser.png)
 
 The repository does not contain any dataset or model weights. Follow the
 licenses and terms of each dataset before downloading or redistributing it.
 
-## Why PlantDINO?
+## Overview
 
 Plants are not a generic image domain. Fine-grained species cues can be tiny,
 occluded, seasonal, and concentrated in leaves, flowers, fruits, stems, or
-textures. PlantDINO is designed as a reusable feature extractor for this
-setting—not as a closed species classifier.
+textures. Pl@ntDINO is a reusable feature extractor for this setting—not a
+closed species classifier.
 
-The released ViT-L/16 model returns:
+The released ViT-L/16 model provides:
 
 - a 1024-dimensional global embedding for retrieval, similarity search,
-  classification, and few-shot recognition;
-- four register tokens for the DINOv3-style token sequence; and
+  classification, and few-shot recognition; and
 - dense patch tokens for segmentation, detection, and counting heads.
 
 There is no fixed taxonomy or classification head. Attach the small supervised
 head that matches your task, or use the frozen embeddings directly.
+
+## Method
+
+Pl@ntDINO adapts DINOv3 self-supervised learning to plant imagery with
+plant-domain data, normalization, augmentations, and a dense-feature recovery
+recipe. The training setup combines global and local crops with teacher-student
+self-distillation and is designed to transfer from whole-plant recognition to
+dense prediction.
+
+![Pl@ntDINO self-supervised training overview](assets/figures/dino_overview.png)
+
+## Plant data and tasks
+
+The model is evaluated across the visual problems that arise in plant science:
+species, variety, and disease identification; plant and leaf segmentation;
+detection; and counting.
+
+![Plant datasets and downstream tasks](assets/figures/data.png)
 
 ## Install
 
@@ -59,7 +75,7 @@ huggingface-cli login
 # or export HF_TOKEN=...
 ```
 
-### Extract PlantDINO features
+### Extract Pl@ntDINO features
 
 ```python
 import torch
@@ -81,13 +97,10 @@ inputs = {key: value.to(device) for key, value in inputs.items()}
 with torch.inference_mode():
     outputs = model(**inputs)
 
-n_reg = model.config.num_register_tokens
 global_embedding = outputs.pooler_output
-register_tokens = outputs.last_hidden_state[:, 1 : 1 + n_reg]
-patch_tokens = outputs.last_hidden_state[:, 1 + n_reg :]
+patch_tokens = outputs.last_hidden_state[:, 1 + model.config.num_register_tokens :]
 
 print(global_embedding.shape)  # (1, 1024)
-print(register_tokens.shape)    # (1, 4, 1024)
 print(patch_tokens.shape)       # (1, N, 1024)
 ```
 
@@ -105,25 +118,6 @@ cosine_similarity = normalized @ normalized.T
 
 The model page contains the release metadata and this usage pattern:
 [PlantNet/plantdinov3-vitl-290m](https://huggingface.co/PlantNet/plantdinov3-vitl-290m).
-
-## Citation and credits
-
-PlantDINO stands on the DINOv3 paper and open-source implementation. Please
-credit both projects:
-
-```bibtex
-@misc{plantdino2026,
-  title  = {PlantDINO: A Plant-Specialized Self-Supervised Vision Foundation Model},
-  author = {PlantDINO authors},
-  note   = {TMLR submission; arXiv preprint forthcoming},
-  year   = {2026}
-}
-```
-
-Until the PlantDINO preprint is public, replace the citation above with the
-final author list and arXiv identifier. Also cite
-[DINOv3](https://arxiv.org/abs/2508.10104) and the original datasets used in
-your experiments.
 
 ## Pretrain from scratch on PlantCLEF
 
@@ -197,7 +191,9 @@ for a quick smoke test before running a full benchmark.
 | Detection smoke baseline | PhenoBench | `evaluate_phenobench_detection.py` | patch objectness IoU |
 | Counting | TPC-268 | `evaluate_tpc268.py` | MAE/RMSE |
 
-All commands below assume the current directory is the repository root.
+Run the commands below from the repository root and pass each dataset’s
+external location through the corresponding path argument or environment
+variable.
 
 ### Classification layout and commands
 
@@ -356,3 +352,22 @@ Use the official source for each benchmark:
 Do not commit downloaded data, access tokens, checkpoints, or generated
 features. Extend `.gitignore` locally if your data directories are inside the
 repository.
+
+## Citation
+
+If Pl@ntDINO contributes to your research, please cite the paper and the
+DINOv3 foundation it builds on:
+
+```bibtex
+@misc{plantdino2026,
+  title  = {Pl@ntDINO: A Foundation Model for Any Plant Vision Task},
+  author = {PlantDINO authors},
+  note   = {TMLR submission; arXiv preprint forthcoming},
+  year   = {2026}
+}
+```
+
+Replace the placeholder above with the final author list and arXiv identifier
+when the preprint is public. Also cite
+[DINOv3](https://arxiv.org/abs/2508.10104) and the datasets used in your
+experiments.
