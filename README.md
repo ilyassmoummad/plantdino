@@ -15,8 +15,7 @@ plant task where labels are scarce and visual detail matters.
 
 > **One model. Any plant vision task.**
 
-**Paper:** TMLR submission and arXiv preprint — *link will be added here when
-the preprint is public*  
+**Paper:** [Pl@ntDINO: Learning from Crowdsourced Plant Images at Global Scale](https://arxiv.org/abs/2612.30777)  
 **Model:** [PlantNet/plantdinov3-vitl-290m](https://huggingface.co/PlantNet/plantdinov3-vitl-290m)  
 
 ![Pl@ntDINO benchmark overview](assets/figures/teaser.png)
@@ -483,19 +482,19 @@ repository.
 
 ## Citation
 
-If Pl@ntDINO contributes to your research, please cite the paper and the
-DINOv3 foundation it builds on:
+If Pl@ntDINO contributes to your research, please cite the paper:
 
 ```bibtex
-@misc{plantdino2026,
-  title  = {Pl@ntDINO: A Foundation Model for Any Plant Vision Task},
-  author = {PlantDINO authors},
-  note   = {TMLR submission; arXiv preprint forthcoming},
-  year   = {2026}
+@misc{plantdino,
+      title={Pl@ntDINO: Learning from Crowdsourced Plant Images at Global Scale},
+      author={Ilyass Moummad and Hervé Goëau and Jean-Christophe Lombardo and Pierre Bonnet and Alexis Joly},
+      year={2026},
+      eprint={2612.30777},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2612.30777},
 }
 ```
 
-Replace the placeholder above with the final author list and arXiv identifier
-when the preprint is public. Also cite
-[DINOv3](https://arxiv.org/abs/2508.10104) and the datasets used in your
-experiments.
+Please also cite [DINOv3](https://arxiv.org/abs/2508.10104) and the datasets
+used in your experiments.

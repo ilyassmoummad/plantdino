@@ -39,7 +39,7 @@ def imagefolder_records(root: Path, directory: Path, class_to_idx: dict[str, int
     for class_name in sorted(class_to_idx):
         class_dir = directory / class_name
         if not class_dir.is_dir():
-            raise FileNotFoundError(f"Missing class directory: {class_dir}")
+            continue
         for image in sorted(class_dir.rglob("*")):
             if image.is_file() and image.suffix.lower() in IMAGE_EXTENSIONS:
                 records.append({"path": image.relative_to(root).as_posix(), "label": class_to_idx[class_name]})
@@ -106,6 +106,34 @@ def prepare_dpd(args: argparse.Namespace) -> None:
     write_json(output / "classes.json", {"classes": labels})
     write_json(output / "metadata.json", {"root": str(root), "dataset": "deep_plant_disease"})
     print(f"Prepared {output}: DPD train/test manifests, {len(labels)} classes")
+
+
+def prepare_meta_album(args: argparse.Namespace) -> None:
+    root = args.root.resolve()
+    output = args.output.resolve()
+    metadata = next((root / name for name in ("metadata.csv", "labels.csv") if (root / name).is_file()), None)
+    if metadata is None:
+        raise FileNotFoundError(f"Meta-Album metadata.csv or labels.csv not found below {root}")
+    with metadata.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fields = {field.lower(): field for field in reader.fieldnames or []}
+        image_field = next(fields[name] for name in ("filepath", "file_name", "filename", "image_path", "image") if name in fields)
+        class_field = next(fields[name] for name in ("class", "category", "label", "class_name") if name in fields)
+        labels = []
+        records = []
+        for row in reader:
+            relative = row[image_field].strip()
+            image = root / relative
+            if not image.is_file(): image = root / "images" / relative
+            if image.is_file():
+                label = row[class_field].strip()
+                if label not in labels: labels.append(label)
+                records.append((image.relative_to(root).as_posix(), label))
+    class_to_idx = {label: i for i, label in enumerate(labels)}
+    write_records(output / "pool.jsonl", [{"path": path, "label": class_to_idx[label]} for path, label in records])
+    write_json(output / "classes.json", {"classes": labels})
+    write_json(output / "metadata.json", {"root": str(root), "dataset": "meta_album"})
+    print(f"Prepared {output}: Meta-Album pool={len(records)} images, classes={len(labels)}")
 
 
 def read_inat(root: Path, split: str) -> dict:
@@ -213,6 +241,10 @@ def parse_args() -> argparse.Namespace:
     dpd.add_argument("--root", type=Path, required=True)
     dpd.add_argument("--output", type=Path, required=True)
     dpd.set_defaults(function=prepare_dpd)
+    meta = subparsers.add_parser("meta-album", help="Index Meta-Album metadata.csv/labels.csv")
+    meta.add_argument("--root", type=Path, required=True)
+    meta.add_argument("--output", type=Path, required=True)
+    meta.set_defaults(function=prepare_meta_album)
     inat = subparsers.add_parser("inat21-plantae", help="Index original iNaturalist JSONs, filtering Plantae")
     inat.add_argument("--root", type=Path, required=True)
     inat.add_argument("--output", type=Path, required=True)
