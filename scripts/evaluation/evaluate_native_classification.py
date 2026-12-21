@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Distributed native PlantDINO frozen-feature classification."""
 import argparse, os
+from datetime import timedelta
 from pathlib import Path
 import numpy as np
 import torch
@@ -25,7 +26,7 @@ def main():
     os.environ.setdefault("LOCAL_RANK", os.environ.get("SLURM_LOCALID", "0"))
     os.environ.setdefault("MASTER_ADDR", "127.0.0.1")
     os.environ.setdefault("MASTER_PORT", "29501")
-    dist.init_process_group("nccl", init_method="env://")
+    dist.init_process_group("nccl", init_method="env://", timeout=timedelta(hours=2))
     rank, world = dist.get_rank(), dist.get_world_size(); local = int(os.environ.get("LOCAL_RANK", 0)); torch.cuda.set_device(local); device = torch.device("cuda", local)
     print(f"[rank {rank}] distributed ready: world={world}, local={local}", flush=True)
     out = Path(a.output_dir); out.mkdir(parents=True, exist_ok=True)
@@ -47,7 +48,10 @@ def main():
                 fs.append(model.forward_features(images.to(device, non_blocking=True))["x_norm_clstoken"].float().cpu()); ys.append(labels)
                 if n == 1: print(f"[rank {rank}] {name}: first batch encoded", flush=True)
                 if n % 10 == 0 or n == len(loader): print(f"[rank {rank}] {name}: {n}/{len(loader)} batches", flush=True)
-        torch.save({"indices": indices, "features": torch.cat(fs), "labels": torch.cat(ys)}, out / f"{name}.rank{rank}.pt"); dist.barrier()
+        print(f"[rank {rank}] saving {name} feature shard", flush=True)
+        torch.save({"indices": indices, "features": torch.cat(fs), "labels": torch.cat(ys)}, out / f"{name}.rank{rank}.pt")
+        print(f"[rank {rank}] saved {name} feature shard; waiting for ranks", flush=True)
+        dist.barrier()
     if rank == 0:
         def load(name, total):
             ss = [torch.load(out / f"{name}.rank{r}.pt", weights_only=False) for r in range(world)]; x = torch.empty((total, ss[0]["features"].shape[1])); y = torch.empty(total, dtype=torch.long)
