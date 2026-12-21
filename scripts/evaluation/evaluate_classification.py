@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Distributed native Pl@ntDINO frozen-feature linear classification."""
+"""Distributed Pl@ntDINO frozen-feature linear classification."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def main() -> None:
     output.mkdir(parents=True, exist_ok=True)
     if rank == 0:
         logger.info(
-            "Starting native linear evaluation | world_size=%d | batch_size=%d | workers=%d",
+            "Starting linear evaluation | world_size=%d | batch_size=%d | workers=%d",
             world,
             args.batch_size,
             args.num_workers,

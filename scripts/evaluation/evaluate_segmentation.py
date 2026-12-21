@@ -9,7 +9,7 @@ import numpy as np
 import torch
 from sklearn.linear_model import SGDClassifier
 
-from plantdino_native import encode_images, image_files, load_plantdino, load_rgb
+from plantdino_checkpoint import encode_images, image_files, load_plantdino, load_rgb
 
 
 def parse_args():

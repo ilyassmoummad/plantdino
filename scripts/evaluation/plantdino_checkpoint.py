@@ -1,4 +1,4 @@
-"""Native Pl@ntDINO checkpoint helpers for downstream evaluation."""
+"""Pl@ntDINO checkpoint helpers for downstream evaluation."""
 from pathlib import Path
 import torch
 from PIL import Image
@@ -26,7 +26,6 @@ def image_files(root: str | Path) -> list[Path]:
 
 @torch.inference_mode()
 def encode_images(images, processor, model, device: torch.device, *, dense: bool = False):
-    inputs = torch.stack([processor(image) for image in images]).to(device)
-    output = model.forward_features(inputs)
+    output = model.forward_features(torch.stack([processor(image) for image in images]).to(device))
     pooled, tokens = output["x_norm_clstoken"], output["x_norm_patchtokens"]
     return (pooled, tokens) if dense else pooled

@@ -4,7 +4,7 @@ Prepare datasets first with `scripts/prepare_benchmark.py`. It writes compact
 JSONL manifests outside the repository; evaluation jobs read those manifests
 instead of recursively scanning large directory trees on every rank.
 
-The native checkpoint evaluator is:
+The checkpoint evaluator is:
 
 ```bash
 torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
@@ -16,7 +16,7 @@ torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
   --output-dir "$EVAL_ROOT/inat21_native"
 ```
 
-All benchmark evaluators use the native `.pth` checkpoint loader and the same
+All benchmark evaluators use the `.pth` checkpoint loader and the same
 plant-domain preprocessing. See the root README for dataset download,
 preparation, and complete commands. The detection helper is a lightweight
 patch-objectness baseline, not a replacement for the official PhenoBench

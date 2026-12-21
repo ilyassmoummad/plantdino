@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from plantdino_native import encode_images, image_files, load_plantdino, load_rgb
+from plantdino_checkpoint import encode_images, image_files, load_plantdino, load_rgb
 from manifest_dataset import read_manifest
 
 

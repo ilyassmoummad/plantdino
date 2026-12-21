@@ -9,7 +9,7 @@ import pandas as pd
 import torch
 from sklearn.linear_model import Ridge
 
-from plantdino_native import encode_images, load_plantdino, load_rgb
+from plantdino_checkpoint import encode_images, load_plantdino, load_rgb
 
 
 def parse_args():

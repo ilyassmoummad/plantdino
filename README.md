@@ -214,10 +214,9 @@ the evaluator from the prepared manifest. Keep the dataset and generated
 manifests outside this repository. This avoids repeated recursive scans on
 distributed workers and makes the exact evaluation input reproducible.
 
-The native checkpoint is the default evaluation path. The Transformers
-scripts remain available for feature-extraction users, but use the same
-prepared manifests where applicable. Use `--max-*` options for a quick smoke
-test before running a full benchmark.
+All benchmark evaluations use a Pl@ntDINO checkpoint and the same prepared
+manifests. Use `--max-*` options for a quick smoke test before running a full
+benchmark.
 
 | Task | Dataset | Entry point | Main result |
 | --- | --- | --- | --- |
@@ -307,7 +306,7 @@ python scripts/prepare_benchmark.py paired \
 
 ### Run classification evaluations
 
-Native checkpoint evaluation:
+Checkpoint evaluation:
 
 ```bash
 torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
@@ -323,18 +322,17 @@ On a Slurm allocation, replace `torchrun` with the repository's distributed
 launcher or run the same command under `srun`; the evaluator reads `SLURM_*`
 rank variables.
 
-Every task evaluator accepts `--checkpoint "$CHECKPOINT" --config-file
-dinov3/configs/train/vitl_plantclef_pretrain.yaml` to use the native
-checkpoint. If those two arguments are omitted, it uses the optional
-Transformers model instead. For example, the same manifests can be used by
-the Transformers classification evaluator:
+Every task evaluator requires `--checkpoint "$CHECKPOINT" --config-file
+dinov3/configs/train/vitl_plantclef_pretrain.yaml`. The checkpoint is loaded
+directly by the repository model implementation; no Hugging Face model or
+internet access is needed for evaluation.
 
 ```bash
 python scripts/evaluation/evaluate_inat21_plantae.py \
   --data-root "$INAT21_ROOT" \
   --train-manifest "$BENCHMARK_DATA/inat21_plantae/train.jsonl" \
   --test-manifest "$BENCHMARK_DATA/inat21_plantae/test.jsonl" \
-  --output-dir "$EVAL_ROOT/inat21_hf"
+  --output-dir "$EVAL_ROOT/inat21"
 
 python scripts/evaluation/evaluate_herbarium2019.py \
   --data-root "$HERBARIUM_ROOT" \
@@ -415,7 +413,7 @@ python scripts/evaluation/evaluate_phenobench_segmentation.py \
   --classes 3
 ```
 
-For a quick HF-only detection smoke test, use binary instance masks such as
+For a quick detection smoke test, use binary instance masks such as
 `plant_instances/`:
 
 ```bash
@@ -449,7 +447,7 @@ python scripts/evaluation/evaluate_tpc268.py \
   --image-root "$TPC_ROOT"
 ```
 
-For the simple HF evaluator, create the two count manifests from the official
+Create the two count manifests from the official
 `splits/` and `annotations/tpc268_annotations.json` files.
 
 ## Dataset download sources

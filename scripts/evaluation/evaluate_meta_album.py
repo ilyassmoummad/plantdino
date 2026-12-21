@@ -6,7 +6,7 @@ import random
 
 import numpy as np
 import torch
-from plantdino_native import encode_images, load_plantdino, load_rgb
+from plantdino_checkpoint import encode_images, load_plantdino, load_rgb
 from manifest_dataset import dataset_from_manifest_or_imagefolder
 
 
