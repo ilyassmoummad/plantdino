@@ -119,6 +119,40 @@ cosine_similarity = normalized @ normalized.T
 The model page contains the release metadata and this usage pattern:
 [PlantNet/plantdinov3-vitl-290m](https://huggingface.co/PlantNet/plantdinov3-vitl-290m).
 
+## Native checkpoint for evaluation
+
+For dataset evaluation, download the native Pl@ntDINO checkpoint from
+[Google Drive](https://drive.google.com/file/d/1LJtmrv9SBHIvn5MJM4PHU57q95foAoqN/view?usp=sharing).
+It avoids the Hugging Face preprocessing and conversion overhead.
+
+Keep the checkpoint outside the repository:
+
+```bash
+export CHECKPOINT_DIR="${CHECKPOINT_DIR:?Set CHECKPOINT_DIR to an external checkpoint directory}"
+mkdir -p "$CHECKPOINT_DIR"
+python3 -m pip install --user gdown
+python3 -m gdown 1LJtmrv9SBHIvn5MJM4PHU57q95foAoqN \
+  -O "$CHECKPOINT_DIR/plantdinov3-vitl-290m.pth"
+```
+
+On Jean-Zay, the same checkpoint is already referenced at:
+
+```text
+$SCRATCH_oyu/dinov3_output/plantnet_imagenet_curated/vitl_highres_gram_32nodes/eval/training_29999/teacher_checkpoint.pth
+```
+
+Use it with the native evaluator by passing the checkpoint and the matching
+dataset paths. For example:
+
+```bash
+torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
+  --config-file dinov3/configs/train/vitl_plantclef_pretrain.yaml \
+  --checkpoint "$CHECKPOINT_DIR/plantdinov3-vitl-290m.pth" \
+  --train-dir "$INAT21_ROOT/train" \
+  --test-dir "$INAT21_ROOT/val" \
+  --output-dir "$EVAL_ROOT/inat21_native"
+```
+
 ## Pretrain from scratch on PlantCLEF
 
 PlantCLEF 2024, 2025, and 2026 use the same single-plant training set for this
@@ -175,10 +209,15 @@ part of the augmentation pipeline.
 
 ## Evaluation benchmarks
 
-The scripts below evaluate the private Transformers checkpoint with frozen
-global or patch features. Classification and few-shot inputs use ImageFolder;
-segmentation inputs are paired image/mask directories. Use `--max-*` options
-for a quick smoke test before running a full benchmark.
+Every benchmark has two explicit stages: prepare the dataset once, then run
+the evaluator from the prepared manifest. Keep the dataset and generated
+manifests outside this repository. This avoids repeated recursive scans on
+distributed workers and makes the exact evaluation input reproducible.
+
+The native checkpoint is the default evaluation path. The Transformers
+scripts remain available for feature-extraction users, but use the same
+prepared manifests where applicable. Use `--max-*` options for a quick smoke
+test before running a full benchmark.
 
 | Task | Dataset | Entry point | Main result |
 | --- | --- | --- | --- |
@@ -195,10 +234,9 @@ Run the commands below from the repository root and pass each dataset’s
 external location through the corresponding path argument or environment
 variable.
 
-### Classification layout and commands
+### Prepare classification datasets
 
-Materialize each official split as an ImageFolder tree with identical class
-directory names in both splits:
+For an existing ImageFolder-style dataset, create the manifests once:
 
 ```text
 $TASK_ROOT/
@@ -206,18 +244,109 @@ $TASK_ROOT/
 └── val/<class_name>/*.jpg
 ```
 
-Then run the matching entry point:
+```bash
+BENCHMARK_DATA="$SCRATCH_oyu/plantdino_benchmark_data"
+
+python scripts/prepare_benchmark.py imagefolder \
+  --root "$INAT21_ROOT" --train-dir train --test-dir val \
+  --output "$BENCHMARK_DATA/inat21_plantae"
+
+python scripts/prepare_benchmark.py imagefolder \
+  --root "$HERBARIUM_ROOT" --train-dir small-train \
+  --test-dir small-validation --output "$BENCHMARK_DATA/herbarium2019"
+
+python scripts/prepare_benchmark.py imagefolder \
+  --root "$DPD_IMAGEFOLDER" --train-dir train --test-dir test \
+  --output "$BENCHMARK_DATA/dpd"
+```
+
+For the original iNaturalist 2021 release, the preparation command filters
+the JSON annotations to `kingdom == Plantae` directly; no symlinked ImageFolder
+copy is required:
+
+```bash
+python scripts/prepare_benchmark.py inat21-plantae \
+  --root "$INAT21_ROOT" --output "$BENCHMARK_DATA/inat21_plantae"
+```
+
+The command writes `train.jsonl`, `test.jsonl`, `classes.json`, and
+`metadata.json`. The JSONL paths are relative to `--root`, so the data can
+remain on separate storage from the code.
+
+For Meta-Album, index each Mini ImageFolder pool once:
+
+```bash
+python scripts/prepare_benchmark.py imagefolder \
+  --root "$METAALBUM_ROOT/PLT_NET_Mini" --pool-dir . \
+  --output "$BENCHMARK_DATA/metaalbum_plantnet"
+
+python scripts/prepare_benchmark.py imagefolder \
+  --root "$METAALBUM_ROOT/MED_LF_Mini" --pool-dir . \
+  --output "$BENCHMARK_DATA/metaalbum_med_leaf"
+
+python scripts/prepare_benchmark.py imagefolder \
+  --root "$METAALBUM_ROOT/PLT_DOC_Mini" --pool-dir . \
+  --output "$BENCHMARK_DATA/metaalbum_plantdoc"
+```
+
+For PlantSeg and PhenoBench, prepare paired image/mask manifests once:
+
+```bash
+python scripts/prepare_benchmark.py paired \
+  --root "$PLANTSEG_ROOT" \
+  --train-images images/train --train-masks annotations/train \
+  --test-images images/test --test-masks annotations/test \
+  --output "$BENCHMARK_DATA/plantseg"
+
+python scripts/prepare_benchmark.py paired \
+  --root "$PHENOBENCH_ROOT" \
+  --train-images train/images --train-masks train/semantics \
+  --test-images val/images --test-masks val/semantics \
+  --output "$BENCHMARK_DATA/phenobench_semantics"
+```
+
+### Run classification evaluations
+
+Native checkpoint evaluation:
+
+```bash
+torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
+  --config-file dinov3/configs/train/vitl_plantclef_pretrain.yaml \
+  --checkpoint "$CHECKPOINT" \
+  --data-root "$INAT21_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/inat21_plantae/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/inat21_plantae/test.jsonl" \
+  --output-dir "$EVAL_ROOT/inat21_native"
+```
+
+On a Slurm allocation, replace `torchrun` with the repository's distributed
+launcher or run the same command under `srun`; the evaluator reads `SLURM_*`
+rank variables.
+
+Every task evaluator accepts `--checkpoint "$CHECKPOINT" --config-file
+dinov3/configs/train/vitl_plantclef_pretrain.yaml` to use the native
+checkpoint. If those two arguments are omitted, it uses the optional
+Transformers model instead. For example, the same manifests can be used by
+the Transformers classification evaluator:
 
 ```bash
 python scripts/evaluation/evaluate_inat21_plantae.py \
-  --train-dir "$INAT21_ROOT/train" --test-dir "$INAT21_ROOT/val"
+  --data-root "$INAT21_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/inat21_plantae/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/inat21_plantae/test.jsonl" \
+  --output-dir "$EVAL_ROOT/inat21_hf"
 
 python scripts/evaluation/evaluate_herbarium2019.py \
-  --train-dir "$HERBARIUM_ROOT/small-train" \
-  --test-dir "$HERBARIUM_ROOT/small-validation"
+  --data-root "$HERBARIUM_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/herbarium2019/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/herbarium2019/test.jsonl" \
+  --output-dir "$EVAL_ROOT/herbarium2019"
 
 python scripts/evaluation/evaluate_dpd.py \
-  --train-dir "$DPD_IMAGEFOLDER/train" --test-dir "$DPD_IMAGEFOLDER/test"
+  --data-root "$DPD_IMAGEFOLDER" \
+  --train-manifest "$BENCHMARK_DATA/dpd/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/dpd/test.jsonl" \
+  --output-dir "$EVAL_ROOT/dpd"
 ```
 
 For DPD, the original release is CSV-backed. Convert its
@@ -242,11 +371,14 @@ for dataset_id in (44293, 44299, 44303):
 PY
 
 python scripts/evaluation/evaluate_meta_album.py \
-  --dataset plantnet --data-dir "$METAALBUM_ROOT/PLT_NET_Mini"
+  --dataset plantnet --data-root "$METAALBUM_ROOT/PLT_NET_Mini" \
+  --manifest "$BENCHMARK_DATA/metaalbum_plantnet/pool.jsonl"
 python scripts/evaluation/evaluate_meta_album.py \
-  --dataset med_leaf --data-dir "$METAALBUM_ROOT/MED_LF_Mini"
+  --dataset med_leaf --data-root "$METAALBUM_ROOT/MED_LF_Mini" \
+  --manifest "$BENCHMARK_DATA/metaalbum_med_leaf/pool.jsonl"
 python scripts/evaluation/evaluate_meta_album.py \
-  --dataset plantdoc --data-dir "$METAALBUM_ROOT/PLT_DOC_Mini"
+  --dataset plantdoc --data-root "$METAALBUM_ROOT/PLT_DOC_Mini" \
+  --manifest "$BENCHMARK_DATA/metaalbum_plantdoc/pool.jsonl"
 ```
 
 The evaluator samples 1 or 5 support images per class and uses the remaining
@@ -265,10 +397,9 @@ PlantSeg:
 
 ```bash
 python scripts/evaluation/evaluate_plantseg.py \
-  --train-images "$PLANTSEG_ROOT/images/train" \
-  --train-masks "$PLANTSEG_ROOT/annotations/train" \
-  --test-images "$PLANTSEG_ROOT/images/test" \
-  --test-masks "$PLANTSEG_ROOT/annotations/test" \
+  --data-root "$PLANTSEG_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/plantseg/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/plantseg/test.jsonl" \
   --classes 2
 ```
 
@@ -278,10 +409,9 @@ running:
 
 ```bash
 python scripts/evaluation/evaluate_phenobench_segmentation.py \
-  --train-images "$PHENOBENCH_ROOT/train/images" \
-  --train-masks "$PHENOBENCH_ROOT/train/semantics" \
-  --test-images "$PHENOBENCH_ROOT/val/images" \
-  --test-masks "$PHENOBENCH_ROOT/val/semantics" \
+  --data-root "$PHENOBENCH_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/phenobench_semantics/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/phenobench_semantics/test.jsonl" \
   --classes 3
 ```
 

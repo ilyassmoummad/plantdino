@@ -6,9 +6,8 @@ import random
 
 import numpy as np
 import torch
-from torchvision.datasets import ImageFolder
-
-from plantdino_hf import encode_images, load_plantdino, load_rgb
+from plantdino_native import encode_images, load_plantdino, load_rgb
+from manifest_dataset import dataset_from_manifest_or_imagefolder
 
 
 def _features(dataset, processor, model, device, batch_size):
@@ -44,17 +43,26 @@ def _evaluate(features, labels, shots, tries, seed):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", choices=("plantnet", "med_leaf", "plantdoc"), required=True)
-    parser.add_argument("--data-dir", required=True, help="ImageFolder pool for the selected Meta-Album dataset")
-    parser.add_argument("--model-id", default="PlantNet/plantdinov3-vitl-290m")
+    parser.add_argument("--data-dir", help="ImageFolder pool for the selected Meta-Album dataset")
+    parser.add_argument("--manifest", help="Prepared pool.jsonl manifest")
+    parser.add_argument("--data-root", default=".")
+    parser.add_argument("--checkpoint", required=True)
+    parser.add_argument("--config-file", required=True)
     parser.add_argument("--shots", nargs="+", type=int, default=[1, 5])
     parser.add_argument("--tries", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
+    if bool(args.data_dir) == bool(args.manifest):
+        parser.error("provide exactly one of --data-dir or --manifest")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    processor, model = load_plantdino(args.model_id, device)
-    dataset = ImageFolder(args.data_dir)
+    processor, model = load_plantdino(args.checkpoint, args.config_file, device)
+    dataset = dataset_from_manifest_or_imagefolder(
+        manifest=args.manifest,
+        imagefolder_dir=args.data_dir,
+        root=args.data_root,
+    )
     features = _features(dataset, processor, model, device, args.batch_size)
     for shots in args.shots:
         mean, std = _evaluate(features, dataset.targets, shots, args.tries, args.seed)

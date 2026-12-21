@@ -9,7 +9,7 @@ import pandas as pd
 import torch
 from sklearn.linear_model import Ridge
 
-from plantdino_hf import encode_images, load_plantdino, load_rgb
+from plantdino_native import encode_images, load_plantdino, load_rgb
 
 
 def parse_args():
@@ -19,7 +19,8 @@ def parse_args():
     parser.add_argument("--image-root", required=True)
     parser.add_argument("--image-column", default="image")
     parser.add_argument("--count-column", default="count")
-    parser.add_argument("--model-id", default="PlantNet/plantdinov3-vitl-290m")
+    parser.add_argument("--checkpoint", required=True)
+    parser.add_argument("--config-file", required=True)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--alpha", type=float, default=1.0)
     return parser.parse_args()
@@ -39,13 +40,13 @@ def main():
     train = pd.read_csv(args.train_csv)
     test = pd.read_csv(args.test_csv)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    processor, model = load_plantdino(args.model_id, device)
+    processor, model = load_plantdino(args.checkpoint, args.config_file, device)
     x_train = encode_frame(train, args, processor, model, device)
     x_test = encode_frame(test, args, processor, model, device)
     regressor = Ridge(alpha=args.alpha).fit(x_train, train[args.count_column].to_numpy())
     prediction = np.maximum(0, regressor.predict(x_test))
     target = test[args.count_column].to_numpy()
-    print({"model": args.model_id, "mae": float(np.abs(prediction - target).mean()), "rmse": float(np.sqrt(np.mean((prediction - target) ** 2))), "test_images": len(target)})
+    print({"checkpoint": args.checkpoint, "mae": float(np.abs(prediction - target).mean()), "rmse": float(np.sqrt(np.mean((prediction - target) ** 2))), "test_images": len(target)})
 
 
 if __name__ == "__main__":
