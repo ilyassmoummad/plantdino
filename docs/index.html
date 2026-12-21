@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pl@ntDINO: Learning from Crowdsourced Plant Images at Global Scale</title>
+<meta name="claude:search" content="Research project page for Pl@ntDINO, a self-supervised vision foundation model for plant images. Visitors compare the model's patch features with other backbones on a vegetation plot using a drag slider, read results tables and figures, and copy loading code and a BibTeX citation. Deep green header with yellow highlights over a white body, like an academic paper website.">
+<meta name="description" content="Pl@ntDINO is a ViT-L/16 foundation model for plant images, obtained by continuing the self-supervised training of DINOv3 on 289 million Pl@ntNet images, without labels.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pl@ntDINO: Learning from Crowdsourced Plant Images at Global Scale">
+<meta property="og:description" content="A self-supervised ViT-L/16 for plant images, trained on 289M Pl@ntNet images without labels. Best average across species, disease and variety identification, segmentation, detection and counting.">
+<meta property="og:image" content="https://ilyassmoummad.github.io/plantdino/static/images/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="static/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="static/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Self-hosted fonts (SIL Open Font License, see static/fonts/) */
+@font-face{font-family:"Schibsted Grotesk";font-style:normal;font-weight:400 900;font-display:swap;src:url(static/fonts/schibsted-grotesk-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 900;font-display:swap;src:url(static/fonts/source-serif-4-latin-opsz-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url(static/fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2")}
+/* Tokens: leaf green bands, pollen-yellow accent, white paper body. Chart colours follow the paper: green = Pl@ntDINO, blue = other self-supervised, gray = supervised. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1611);--ink:light-dark(#13201a,#e3ebe5);--mut:light-dark(#56645c,#9aaba1);--line:light-dark(#dfe6e1,#24362d);--tint:light-dark(#f1f5f2,#12211a);--leaf:#0f3b2a;--leaf2:#164d37;--pollen:#f5c443;--ours:light-dark(#17803f,#5cc485);--ssl:light-dark(#2f68ad,#7eaee8);--sup:light-dark(#959d98,#76817b);--sans:"Schibsted Grotesk",system-ui,sans-serif;--serif:"Source Serif 4",Georgia,serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 var(--serif);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-family:var(--sans);line-height:1.08;margin:0;letter-spacing:-.01em}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+section.band{padding:clamp(56px,8vw,96px) 0;border-top:1px solid var(--line)}
+.sh{font-size:clamp(28px,3.6vw,42px);font-weight:700;max-width:22ch;margin-bottom:18px}
+.lead{max-width:66ch;color:var(--mut);margin:0 0 36px}
+.num{font-family:var(--sans)}
+:focus-visible{outline:3px solid var(--pollen);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<!-- ============ NAV ============ -->
+<style>
+nav.top{background:var(--leaf);color:#fff;font-family:var(--sans);z-index:20}
+@media(min-width:900px){nav.top{position:sticky;top:0}}
+nav.top .wrap{display:flex;align-items:center;gap:24px;min-height:60px}
+nav.top .brand{font-weight:800;font-size:19px;text-decoration:none;flex:none}
+nav.top .scroll{display:flex;gap:4px;margin-left:auto;scrollbar-width:none}
+nav.top .scroll a{flex:none;text-decoration:none;font-size:15px;padding:10px 12px;border-radius:8px;color:#d5e4da;white-space:nowrap}
+nav.top .scroll a:hover{color:#fff;background:var(--leaf2)}
+</style>
+<nav class="top" aria-label="Sections">
+  <div class="wrap">
+    <a class="brand" href="#top">Pl@ntDINO</a>
+    <div class="scroll">
+      <a href="#glance">Results</a>
+      <a href="#data">Data</a>
+      <a href="#method">Method</a>
+      <a href="#findings">Findings</a>
+      <a href="#benchmark">Benchmark</a>
+      <a href="#tables">Tables</a>
+      <a href="#examples">Examples</a>
+      <a href="#use">Use it</a>
+      <a href="#citation">Citation</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<style>
+header.hero{background:var(--leaf);color:#fff;padding:clamp(32px,5vw,64px) 0 clamp(40px,5vw,64px)}
+.hero .grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+@media(max-width:880px){.hero .grid{grid-template-columns:minmax(0,1fr)}}
+.hero h1{font-size:clamp(52px,8.4vw,96px);font-weight:800;letter-spacing:-.035em;line-height:.95}
+.hero .ptitle{font-family:var(--sans);font-size:clamp(20px,2.3vw,27px);font-weight:500;line-height:1.25;margin:14px 0 24px;max-width:24ch;color:#e9f1ec}
+.authors{font-family:var(--sans);font-size:17px;line-height:1.7;margin:0}
+.authors b{font-weight:600;white-space:nowrap}
+.authors sup,.affil sup{font-size:.68em;color:var(--pollen);margin-left:1px}
+.affil{font-family:var(--sans);font-size:14.5px;color:#bcd1c4;margin:8px 0 2px;line-height:1.6;display:flex;flex-wrap:wrap;gap:0 14px}
+.affil span{white-space:nowrap}
+.contrib{font-family:var(--sans);font-size:13.5px;color:#9fbaa9;margin:0 0 26px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0 18px;border-radius:999px;background:#fff;color:var(--leaf);font:600 16px var(--sans);text-decoration:none;border:2px solid #fff}
+.btn svg{width:18px;height:18px;flex:none}
+.btn.ghost{background:transparent;color:#fff;border-color:#5f8b75}
+.btn:hover{background:var(--pollen);border-color:var(--pollen);color:var(--leaf)}
+.hero .blurb{font-size:17px;line-height:1.6;color:#dbe8df;max-width:56ch;margin:26px 0 0}
+</style>
+<header class="hero" id="top">
+  <div class="wrap grid">
+    <div>
+      <h1>Pl@ntDINO</h1>
+      <p class="ptitle">Learning from Crowdsourced Plant Images at Global Scale</p>
+      <p class="authors">
+        <b>Ilyass Moummad<sup>1,2,3,5 *</sup></b>,
+        <b>Hervé Goëau<sup>3,4,5,6,7 *</sup></b>,
+        <b>Jean-Christophe Lombardo<sup>1,2,5</sup></b>,
+        <b>Pierre Bonnet<sup>3,4,5,6,7 **</sup></b>,
+        <b>Alexis Joly<sup>1,2,5 **</sup></b>
+      </p>
+      <p class="affil"><span><sup>1</sup>Inria</span><span><sup>2</sup>LIRMM</span><span><sup>3</sup>CIRAD</span><span><sup>4</sup>AMAP</span><span><sup>5</sup>Université de Montpellier</span><span><sup>6</sup>INRAE</span><span><sup>7</sup>IRD</span></p>
+      <p class="contrib">* Equal contribution &nbsp; ** Equal supervision</p>
+      <div class="btns">
+        <a class="btn" href="https://arxiv.org/abs/2612.30777"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Paper</a>
+        <a class="btn" href="https://github.com/ilyassmoummad/plantdino"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Code</a>
+        <a class="btn" href="https://huggingface.co/PlantNet/plantdino-vitl-290m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>Model weights</a>
+        <a class="btn ghost" href="#citation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6"/></svg>BibTeX</a>
+      </div>
+      <p class="blurb">A ViT-L/16 foundation model for plant images. We continued the self-supervised training of DINOv3 on 289 million images from the Pl@ntNet platform, most of them unvalidated identification queries, without using any labels.</p>
+    </div>
+
+    <!-- compare slider -->
+    <style>
+    .cmpbox{max-width:540px;width:100%;justify-self:center}
+    .cmp{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#0a2a1e;box-shadow:0 0 0 1px #2b5a44;touch-action:pan-y;--p:50%}
+    .cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none}
+    .cmp .over{clip-path:inset(0 0 0 var(--p))}
+    .cmp .bar{position:absolute;top:0;bottom:0;left:var(--p);width:3px;margin-left:-1.5px;background:#fff;pointer-events:none}
+    .cmp .knob{position:absolute;top:50%;left:var(--p);width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#fff;color:var(--leaf);display:grid;place-items:center;pointer-events:none;box-shadow:0 2px 10px #0006}
+    .cmp .knob svg{width:22px;height:22px}
+    .cmp .tag{position:absolute;bottom:12px;font:600 13.5px var(--sans);background:#0f3b2ae0;color:#fff;padding:5px 10px;border-radius:6px;pointer-events:none}
+    .cmp .tag.l{left:12px}.cmp .tag.r{right:12px;background:var(--pollen);color:var(--leaf)}
+    .cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+    .cmp:has(input:focus-visible){outline:3px solid var(--pollen);outline-offset:3px}
+    .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+    .chips button{font:500 14.5px var(--sans);min-height:40px;padding:0 13px;border-radius:999px;border:1px solid #4f7c66;background:transparent;color:#dbe8df;cursor:pointer}
+    .chips button[aria-pressed=true]{background:var(--pollen);border-color:var(--pollen);color:var(--leaf);font-weight:700}
+    .chips button:hover{border-color:#fff;color:#fff}.chips button[aria-pressed=true]:hover{color:var(--leaf)}
+    .cmpnote{font-family:var(--sans);font-size:14.5px;line-height:1.5;color:#c3d6ca;margin:10px 0 0;min-height:3em}
+    .cmpnote b{color:#fff;font-weight:600}
+    </style>
+    <figure class="cmpbox" style="margin:0">
+      <div class="cmp" id="cmp">
+        <img src="static/images/plot/photo.webp" alt="Top-down photograph of an alpine vegetation plot with grasses, small yellow and purple flowers and grey rocks" width="1200" height="1200">
+        <img class="over" id="cmpMap" src="static/images/plot/plantdino.webp" alt="Pl@ntDINO patch features of the same plot, first three principal components shown as RGB" width="1200" height="1200">
+        <div class="bar"></div>
+        <div class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+        <span class="tag l">Photo</span><span class="tag r" id="cmpTag">Pl@ntDINO features</span>
+        <input type="range" id="cmpRange" min="0" max="100" value="50" step="0.5" aria-label="Drag to compare the photo with the feature map">
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Backbone shown in the feature map"></div>
+      <p class="cmpnote" id="cmpNote">Drag across the plot to compare the photo with each backbone's patch features (first three principal components as RGB).</p>
+    </figure>
+  </div>
+
+  <!-- headline numbers -->
+  <style>
+  .stats{margin-top:clamp(36px,5vw,56px);padding-top:28px;border-top:1px solid #2f604a}
+  .stats p.k{font-family:var(--sans);font-size:15px;color:#bcd1c4;margin:0 0 14px}
+  .stats ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+  @media(max-width:760px){.stats ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .stats li b{display:block;font:800 clamp(34px,4.4vw,52px)/1 var(--sans);color:var(--pollen);letter-spacing:-.02em}
+  .stats li span{display:block;font:500 15px/1.4 var(--sans);color:#e3ede6;margin-top:8px;max-width:22ch}
+  </style>
+  <div class="wrap stats">
+    <p class="k">Compared with DINOv3, the model it starts from</p>
+    <ul>
+      <li><b>+25 mAP</b><span>species retrieval on iNaturalist 2018 and 2021</span></li>
+      <li><b>+17 pts</b><span>one-shot species recognition on PlantNet</span></li>
+      <li><b>+8 F1</b><span>multi-species recognition in vegetation plots</span></li>
+      <li><b>−17%</b><span>plant counting error (MAE) on TPC-268</span></li>
+    </ul>
+  </div>
+</header>
+
+<!-- ============ AT A GLANCE ============ -->
+<style>
+.glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 48px}
+@media(max-width:960px){.glance{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.glance{grid-template-columns:minmax(0,1fr)}}
+.panel h3{font-size:19px;font-weight:700}
+.panel .m{font:400 14px var(--sans);color:var(--mut);margin:3px 0 12px}
+.dr{display:grid;grid-template-columns:7.6em minmax(0,1fr);align-items:center;font:500 14.5px var(--sans);height:30px}
+.dr .n{color:var(--ink)}.dr.sup .n{color:var(--sup)}.dr.ours .n{color:var(--ours);font-weight:700}
+.dr .t{position:relative;height:100%;border-bottom:1px solid var(--line)}
+.dr .t i{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--ssl)}
+.dr.sup .t i{background:var(--sup)}.dr.ours .t i{background:var(--ours);width:14px;height:14px;margin:-7px 0 0 -7px}
+.dr .t em{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;font-size:13.5px;padding:0 9px;white-space:nowrap}
+.dr.ours .t em{font-weight:700}
+.ax{display:grid;grid-template-columns:7.6em minmax(0,1fr);font:400 12.5px var(--sans);color:var(--mut);margin-top:4px}
+.ax div{display:flex;justify-content:space-between}
+.key{font:400 15px var(--sans);color:var(--mut);margin:-16px 0 32px}
+.key b{font-weight:600}
+</style>
+<section class="band" id="glance" style="border-top:0">
+  <div class="wrap">
+    <h2 class="sh">Without labels, Pl@ntDINO leads five of six task groups and is on par with DINOv3 on the sixth</h2>
+    <p class="lead">Frozen features, averaged per task group over our 17-dataset benchmark. Pl@ntDINO also beats the supervised model of the Pl@ntNet app, which was trained with species labels on the same validated images.</p>
+    <p class="key"><b style="color:var(--ours)">Green</b>: Pl@ntDINO. <b style="color:var(--ssl)">Blue</b>: other self-supervised models. <b style="color:var(--sup)">Gray</b>: models trained with labels.</p>
+    <div class="glance" id="glanceGrid"></div>
+  </div>
+</section>
+
+<!-- ============ ABSTRACT ============ -->
+<style>
+.abs{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:24px 48px}
+@media(max-width:760px){.abs{grid-template-columns:minmax(0,1fr)}}
+.abs p{margin:0 0 1em;max-width:68ch}
+.abs h2{font-size:28px}
+</style>
+<section class="band" id="abstract">
+  <div class="wrap abs">
+    <h2>Abstract</h2>
+    <div>
+      <p>Plant monitoring increasingly relies on images collected by citizens, scientists, and farmers, but annotating these images requires botanical expertise that does not scale. Self-supervised learning (SSL) can exploit such images without labels, yet general-purpose SSL models are trained on web images and capture only part of the fine-grained cues that distinguish plant species, varieties, and disease symptoms.</p>
+      <p>We introduce Pl@ntDINO, a ViT-L foundation model for plant images obtained by continuing the self-supervised training of DINOv3 on 289 million images from the Pl@ntNet platform: 19 million community-validated observations and 270 million unvalidated identification queries. We find that long training on this collection improves recognition but degrades dense features, and that the complete DINOv3 recipe, with plant-adapted augmentations, Gram anchoring to the patch similarities of a shorter run, and high-resolution adaptation, restores them.</p>
+      <p>We evaluate frozen features on 17 datasets spanning species, disease, and variety identification, segmentation, detection, and counting. Without using any labels, Pl@ntDINO obtains the best average performance across these tasks. On species identification, it achieves higher average performance than both the label-supervised BioCLIP-2 and Pl@ntNet's supervised production model, even though the latter is trained with species labels on the same validated images. Compared with DINOv3, it improves species retrieval by 25 points of mAP, one-shot species recognition by 17 points, and multi-species recognition in vegetation plots by 8 points of F1, and reduces plant counting mean absolute error (MAE) by 17%.</p>
+      <p>Our experiments further show that the domain of the pretraining images is decisive for recognition, and that unvalidated identification queries are a valuable source of pretraining images. We release Pl@ntDINO as a general-purpose backbone for plant identification, biodiversity monitoring, and agriculture.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DATA ============ -->
+<style>
+.fig{margin:0}
+.fig .plate{background:#fff;border-radius:12px;padding:clamp(8px,1.4vw,16px);box-shadow:0 0 0 1px var(--line)}
+.fig img{display:block;width:100%;height:auto}
+.fig figcaption{font:400 15px/1.5 var(--sans);color:var(--mut);margin-top:12px;max-width:80ch}
+.fig figcaption b{color:var(--ink);font-weight:600}
+.fig a.zoom{display:block;cursor:zoom-in}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 56px;margin-bottom:44px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.two p{margin:0 0 1em;max-width:62ch}
+.hr.val .b{background:var(--ours)}.hr.q .b{background:var(--leaf);box-shadow:inset 0 0 0 1px #2f604a}
+#data .hr .v{font-weight:600}
+#data .hr .b{width:calc((100% - 6.6em)*var(--f))}
+</style>
+<section class="band" id="data">
+  <div class="wrap">
+    <h2 class="sh">93% of the pretraining images are unvalidated identification queries</h2>
+    <div class="two">
+      <div>
+        <p>Pl@ntNet receives two kinds of images. <b>Validated observations</b> (19M images, 85,155 species) are shared by registered users and identified by an expertise-weighted community vote. They are reliable, but mostly well-framed close-ups of a single plant or organ.</p>
+        <p><b>Identification queries</b> (270M images) are photos people submit to get a name. They have no validated label and include insects on flowers, artificial plants, plants growing on walls and whole plantations, shot with poor framing, clutter and difficult light. This is the distribution the identification system meets in production. We apply no filtering beyond the platform's own.</p>
+      </div>
+      <div>
+        <div class="hb">
+          <p class="cap">Pl@ntNet-289M by source</p>
+          <div class="hr val"><span class="l">Validated observations</span><span class="tr"><span class="b" style="--f:.0657"></span><span class="v">19M (7%)</span></span></div>
+          <div class="hr q"><span class="l">Identification queries</span><span class="tr"><span class="b" style="--f:.9343"></span><span class="v">270M (93%)</span></span></div>
+        </div>
+        <div class="hb">
+          <p class="cap">Sampling probability during Stage I training</p>
+          <div class="hr i"><span class="l">ImageNet-1K</span><span class="tr"><span class="b" style="--f:.1667"></span><span class="v">10%</span></span></div>
+          <div class="hr val"><span class="l">Validated observations</span><span class="tr"><span class="b" style="--f:.5"></span><span class="v">30%</span></span></div>
+          <div class="hr q"><span class="l">Identification queries</span><span class="tr"><span class="b" style="--f:1"></span><span class="v">60%</span></span></div>
+          <p class="cap" style="font-weight:400;margin-top:12px">ImageNet-1K is mixed in to keep generic visual knowledge, which helps reject non-plant images.</p>
+        </div>
+      </div>
+    </div>
+    <figure class="fig">
+      <a class="zoom plate" href="static/images/curated-vs-queries.webp"><img src="static/images/curated-vs-queries.webp" alt="Top row: curated close-ups of flowers and leaves. Bottom row: identification queries showing a butterfly on a dandelion, clover in a pot, a toy plant made of plastic bricks, a poplar plantation, plants on a stone wall" width="2400" height="689" loading="lazy"></a>
+      <figcaption><b>Curated images and identification queries.</b> Top: validated observations are mostly close-ups of one plant or organ. Bottom: unvalidated queries are far more diverse.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ METHOD ============ -->
+<style>
+.steps{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:minmax(0,.8fr) repeat(3,minmax(0,1.2fr)) minmax(0,.8fr);gap:0;counter-reset:s}
+@media(max-width:980px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps li{position:relative;padding:20px 22px 22px;border:1px solid var(--line);margin-left:-1px;background:var(--bg);font-family:var(--sans)}
+@media(max-width:980px){.steps li{margin:0 0 -1px}}
+.steps li:first-child{border-radius:12px 0 0 12px}.steps li:last-child{border-radius:0 12px 12px 0}
+@media(max-width:980px){.steps li:first-child{border-radius:12px 12px 0 0}.steps li:last-child{border-radius:0 0 12px 12px}}
+.steps h3{font-size:19px;font-weight:700;margin-bottom:8px}
+.steps .st{display:block;font:700 14px var(--sans);color:var(--ours);margin-bottom:6px}
+.steps dl{margin:12px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14.5px}
+.steps dt{color:var(--mut)}.steps dd{margin:0}
+.steps p{font-size:14.5px;line-height:1.5;color:var(--mut);margin:0}
+.steps .end{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.steps .end h3{color:var(--pollen)}.steps .end p{color:#cfe0d5}
+.steps .start{background:var(--tint)}
+.loss{font-family:var(--serif);font-style:italic}
+</style>
+<section class="band" id="method">
+  <div class="wrap">
+    <h2 class="sh">The full DINOv3 recipe, adapted to plants</h2>
+    <div class="two">
+      <figure class="fig">
+        <a class="zoom plate" href="static/images/self-distillation.webp"><img src="static/images/self-distillation.webp" alt="Diagram: a plant image is cropped into global crops for the teacher network and global plus local crops for the student network; the student's features are trained to match the teacher's, and the teacher is an exponential moving average of the student" width="2076" height="1029" loading="lazy"></a>
+        <figcaption><b>Self-distillation.</b> The student sees global and local crops and learns to match the teacher, which sees global crops only. The teacher is an exponential moving average of the student.</figcaption>
+      </figure>
+      <div>
+        <p>Every model is trained with the DINOv3 objective: an image-level DINO loss that makes local and global crops agree, a patch-level iBOT loss that predicts masked patches in latent space, and a KoLeo term that spreads embeddings out. Teacher targets use Sinkhorn–Knopp normalization.</p>
+        <p>Standard SSL augmentations were designed for object-centric web photos and erase cues that separate plant species. Following earlier work on plant SSL, we <b>remove</b> Gaussian blur, grayscale and solarization, and <b>add</b> posterization (3 to 5 bits) and small affine transforms (±10° rotation, up to 10% translation). Images are normalized with the colour statistics of the plant collection.</p>
+        <p><b>Gram anchoring</b> constrains the patch-to-patch cosine similarities of the student to stay close to those of a frozen Gram teacher with good dense features. The features themselves remain free to change.</p>
+      </div>
+    </div>
+
+    <h3 style="font-size:22px;font-weight:700">Training stages</h3>
+    <ol class="steps">
+      <li class="start"><h3>DINOv3</h3><p>ViT-L/16 distilled from the 7B model, trained on 1.7B web images (LVD-1689M)</p></li>
+      <li><span class="st">Stage I</span><h3>Continued pretraining</h3>
+        <dl><dt>Data</dt><dd>Pl@ntNet-289M</dd><dt>Length</dt><dd>1M iterations</dd><dt>Crops</dt><dd>256 px global, 112 px local</dd><dt>Loss</dt><dd>DINO + iBOT + KoLeo</dd></dl></li>
+      <li><span class="st">Stage II</span><h3>Gram anchoring</h3>
+        <dl><dt>Data</dt><dd>Pl@ntNet-19M</dd><dt>Length</dt><dd>200k iterations</dd><dt>Teacher</dt><dd>starts from a 5× shorter Stage I run on Pl@ntNet-19M</dd><dt>Loss</dt><dd>+ Gram loss (weight 2)</dd></dl></li>
+      <li><span class="st">Stage III</span><h3>High-resolution adaptation</h3>
+        <dl><dt>Data</dt><dd>Pl@ntNet-19M</dd><dt>Length</dt><dd>30k iterations</dd><dt>Crops</dt><dd>512–768 px global, 112–336 px local</dd><dt>Loss</dt><dd>DINO + iBOT + KoLeo</dd></dl></li>
+      <li class="end"><h3>Pl@ntDINO</h3><p>ViT-L/16, about 0.3B parameters, released</p></li>
+    </ol>
+    <p class="lead" style="margin:16px 0 0;font-size:15px;font-family:var(--sans)">ImageNet-1K is mixed into every stage. Batch size 2048 on 32 GPUs. All hyperparameters are listed in the appendix of the paper.</p>
+  </div>
+</section>
+
+<!-- ============ FINDINGS ============ -->
+<style>
+.find{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px 56px;padding:34px 0;border-top:1px solid var(--line)}
+.find:first-of-type{border-top:0;padding-top:4px}
+@media(max-width:860px){.find{grid-template-columns:minmax(0,1fr)}}
+.find h3{font-size:clamp(21px,2.2vw,25px);font-weight:700;margin-bottom:10px;max-width:26ch}
+.find p{margin:0;max-width:56ch}
+.find .src{display:block;font:400 13.5px var(--sans);color:var(--mut);margin-top:10px}
+.hb .cap{font:600 14px var(--sans);color:var(--mut);margin:0 0 8px}
+.hb .cap+.cap{margin-top:-4px}
+.hr{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);align-items:center;gap:12px;font:500 14.5px var(--sans);margin:5px 0}
+@media(max-width:480px){.hr{grid-template-columns:minmax(0,9.5em) minmax(0,1fr)}}
+.hr .tr{display:flex;align-items:center;gap:8px}
+.hr .b{height:22px;border-radius:4px;background:var(--sup);flex:none;width:calc((100% - 4.6em)*var(--f))}
+.hr.o .b{background:var(--ours)}.hr.d .b{background:var(--ssl)}
+.hr .v{white-space:nowrap}
+.hr.o .v,.hr.o .l{font-weight:700;color:var(--ours)}
+.hb+.hb{margin-top:20px}
+</style>
+<section class="band" id="findings">
+  <div class="wrap">
+    <h2 class="sh">What matters for self-supervised learning on plants</h2>
+    <p class="lead">The first three questions were tested on about one million images, where several ViT-L/16 models could be trained for 125k iterations each. The last two come from the full-scale runs.</p>
+    <div id="findList"></div>
+  </div>
+</section>
+
+<!-- ============ BENCHMARK ============ -->
+<style>
+table.t{border-collapse:collapse;width:100%;font:400 15px/1.35 var(--sans)}
+table.t th,table.t td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+table.t thead th{font-weight:600;color:var(--mut);font-size:14px;border-bottom:1.5px solid var(--ink)}
+table.t td.g{font-weight:600;white-space:nowrap}
+table.t tr.gs td{border-top:1.5px solid var(--line)}
+.bm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:32px 48px;align-items:start}
+@media(max-width:980px){.bm{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table.t.stack td{padding:3px 0 3px 8em;border:0}table.t.stack tr{border-bottom:1px solid var(--line)}table.t.stack td.g{padding-left:0}table.t.stack td.g::before{display:none}}
+.proto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin:40px 0 0;padding:0;list-style:none;font-family:var(--sans)}
+@media(max-width:820px){.proto{grid-template-columns:minmax(0,1fr)}}
+.proto li b{display:block;font-size:16px;margin-bottom:4px}
+.proto li span{font-size:14.5px;color:var(--mut);line-height:1.5;display:block}
+</style>
+<section class="band" id="benchmark">
+  <div class="wrap">
+    <h2 class="sh">17 plant datasets, all evaluated with frozen features</h2>
+    <p class="lead">Freezing the backbone measures the representation, not the capacity of fine-tuning. The benchmark spans field photos, herbarium sheets, vegetation plots, crop rows seen from drones and close-ups of diseased leaves.</p>
+    <div class="bm">
+      <figure class="fig">
+        <a class="zoom plate" href="static/images/benchmark-tasks.webp"><img src="static/images/benchmark-tasks.webp" alt="Examples of the benchmark tasks: species classification from a flower photo, a herbarium sheet and a vegetation plot; variety classification from zucchini flowers; disease classification and segmentation; plant counting with exemplar boxes; plant segmentation, leaf detection and flower segmentation" width="1750" height="1228" loading="lazy"></a>
+        <figcaption><b>Examples from the evaluation benchmark.</b></figcaption>
+      </figure>
+      <div class="scroll">
+        <table class="t stack" id="dsTable">
+          <thead><tr><th>Application</th><th>Dataset</th><th>Protocol</th><th>Metric</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <ul class="proto">
+      <li><b>Classification</b><span>Linear probe and 20-nearest-neighbour classifier on the frozen features. Few-shot uses SimpleShot, averaged over five support samplings.</span></li>
+      <li><b>Retrieval and vegetation plots</b><span>Retrieval ranks images by cosine similarity, with no training. For plots, a classifier trained on single-plant photos predicts every species in a plot image, by tiles or on the full image.</span></li>
+      <li><b>Dense prediction</b><span>A linear head on patch features for segmentation, a Faster R-CNN head for detection and a LOCA head with three exemplars for counting.</span></li>
+    </ul>
+
+    <h3 style="font-size:22px;font-weight:700;margin:56px 0 14px">Compared models</h3>
+    <div class="scroll">
+      <table class="t stack" id="modelTable">
+        <thead><tr><th>Model</th><th>Architecture</th><th>Training data</th><th>Labels</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TABLES ============ -->
+<style>
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px;border-bottom:1px solid var(--line)}
+.tabs button{font:600 15.5px var(--sans);min-height:46px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mut);cursor:pointer;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ours)}
+.tabs button:hover{color:var(--ink)}
+table.r{border-collapse:collapse;font:400 14.5px/1.3 var(--sans);width:100%;white-space:nowrap}
+table.r th,table.r td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line)}
+table.r th:first-child,table.r td:first-child{text-align:left;position:sticky;left:0;background:var(--bg);z-index:1}
+table.r thead th{font-weight:600;color:var(--mut);font-size:13.5px}
+table.r thead tr.g1 th{color:var(--ink);text-align:center;border-bottom:1px solid var(--line)}
+table.r thead tr:last-child th{border-bottom:1.5px solid var(--ink)}
+table.r tr.sup td{color:var(--sup)}
+table.r tr.ours td{background:color-mix(in srgb,var(--ours) 11%,var(--bg));font-weight:600}
+table.r tr.ours td:first-child{color:var(--ours)}
+table.r tr.first-ssl td{border-top:1.5px solid var(--mut)}
+table.r td b{font-weight:800}
+table.r td u{text-decoration-thickness:1.5px;text-underline-offset:3px}
+table.r td.avg,table.r th.avg{border-left:1px solid var(--line)}
+.tnote{font:400 14px/1.5 var(--sans);color:var(--mut);margin:14px 0 0;max-width:90ch}
+.tlead{max-width:70ch;margin:0 0 16px}
+</style>
+<section class="band" id="tables">
+  <div class="wrap">
+    <h2 class="sh">Full results</h2>
+    <p class="lead">Supervised models are in gray and serve as references. Among self-supervised models, the best result is in bold and the second best is underlined.</p>
+    <div class="tabs" role="tablist" aria-label="Result tables" id="tabs">
+      <button role="tab" id="tab-species" aria-controls="p-species" aria-selected="true">Species</button>
+      <button role="tab" id="tab-retrieval" aria-controls="p-retrieval" aria-selected="false" tabindex="-1">Retrieval</button>
+      <button role="tab" id="tab-disease" aria-controls="p-disease" aria-selected="false" tabindex="-1">Disease and variety</button>
+      <button role="tab" id="tab-dense" aria-controls="p-dense" aria-selected="false" tabindex="-1">Dense prediction</button>
+    </div>
+    <div role="tabpanel" id="p-species" aria-labelledby="tab-species">
+      <p class="tlead">Pl@ntDINO has the best species average of all models, including BioCLIP-2, which was trained with labels on the iNaturalist training images, and Pl@ntNet-Sup, trained with labels on the same validated images.</p>
+      <div class="scroll"><table class="r" id="tSpecies"></table></div>
+      <p class="tnote">iNaturalist: Plantae subsets, Top-1 (%). Few-shot: SimpleShot Top-1. Vegetation plots: transect F1 on PlantCLEF2025. Herbarium: Top-1 on Herbarium 2019, and MRR on PlantCLEF2020 from herbarium sheets to field photos. Avg.: mean of the 12 columns. † Trained with labels on the iNaturalist training images.</p>
+    </div>
+    <div role="tabpanel" id="p-retrieval" aria-labelledby="tab-retrieval" hidden>
+      <p class="tlead">Retrieval uses the embedding space directly. DINOv3 features classify plant species linearly, but same-species images are not close in its space; plant pretraining reorganizes it.</p>
+      <div class="scroll" style="max-width:520px"><table class="r" id="tRetrieval"></table></div>
+      <p class="tnote">mAP@all (%), with validation images as queries and training images as database. BioCLIP-2 is excluded because it was trained on the database images.</p>
+    </div>
+    <div role="tabpanel" id="p-disease" aria-labelledby="tab-disease" hidden>
+      <p class="tlead">Disease identification uses features learned mostly from healthy plants. Variety identification asks for distinctions finer than the species level seen in pretraining.</p>
+      <div class="scroll"><table class="r" id="tDisease"></table></div>
+      <div class="scroll" style="margin-top:28px"><table class="r" id="tVariety"></table></div>
+      <p class="tnote">Top-1 (%). Disease: Deep-Plant-Disease (DPD) and PlantDoc; Avg.: mean of the four columns. Variety: observation-level accuracy on Banana, Grapevine and Market Garden; Avg.: mean linear accuracy. One test observation weighs 2.9 points on Grapevine and 1.8 points on Market Garden.</p>
+    </div>
+    <div role="tabpanel" id="p-dense" aria-labelledby="tab-dense" hidden>
+      <p class="tlead">DINO-style models are far ahead of supervised and image–text models on every dense task, because they also learn from a patch-level objective.</p>
+      <div class="scroll"><table class="r" id="tDense"></table></div>
+      <p class="tnote">Segmentation with a linear head: foreground IoU for Oilseed rape and Flowers 102, mIoU for PlantSeg and PhenoBench. Detection on PhenoBench with a Faster R-CNN head. Counting on TPC-268 (3-shot) with a LOCA head; lower MAE is better.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EXAMPLES ============ -->
+<style>
+.ex{display:grid;gap:64px}
+.ex .txt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 56px;margin-bottom:20px}
+@media(max-width:820px){.ex .txt{grid-template-columns:minmax(0,1fr)}}
+.ex h3{font-size:clamp(21px,2.2vw,25px);font-weight:700;max-width:24ch}
+.ex .txt p{margin:0;max-width:60ch}
+.pair{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:24px 56px;align-items:start}
+@media(max-width:900px){.pair{grid-template-columns:minmax(0,1fr)}}
+.pair h3{margin-bottom:12px}.pair p{margin:0 0 1em;max-width:56ch}
+</style>
+<section class="band" id="examples">
+  <div class="wrap">
+    <h2 class="sh">What the patch features look like</h2>
+    <div class="ex">
+      <div>
+        <div class="txt">
+          <h3>Supervised backbones produce noisy patch features</h3>
+          <p>Models trained only through a global image representation place no constraint on individual patches. BioCLIP-2 classifies species well from the whole image, yet its patches carry little spatial structure, which explains its weak segmentation, detection and tiled plot results.</p>
+        </div>
+        <figure class="fig">
+          <a class="zoom plate" href="static/images/patch-pca.webp"><img src="static/images/patch-pca.webp" alt="Grid comparing the first three principal components of patch features for ImageNet-21K, Pl@ntNet, BioCLIP-2, DINOv3, Pl@ntDINO without Gram anchoring and Pl@ntDINO on a vegetation plot" width="2500" height="864" loading="lazy"></a>
+          <figcaption><b>First three principal components of patch features</b> on a 3024×3024 vegetation plot, mapped to RGB (top) and overlaid on the image (bottom).</figcaption>
+        </figure>
+      </div>
+      <div>
+        <div class="txt">
+          <h3>Gram anchoring makes neighbouring patches agree</h3>
+          <p>Without Gram anchoring, the PCA map looks most detailed, but similarity maps show why it segments worse: responses scatter across isolated patches and stripes appear. With Gram anchoring, similarity is highest around the query and fades smoothly, and the rock query lights up other rocks as whole regions.</p>
+        </div>
+        <figure class="fig">
+          <a class="zoom plate" href="static/images/patch-similarities.webp"><img src="static/images/patch-similarities.webp" alt="Five query patches on a vegetation plot and, for DINOv3, Pl@ntDINO without Gram anchoring and Pl@ntDINO, heat maps of cosine similarity between each query and all patches" width="2280" height="1407" loading="lazy"></a>
+          <figcaption><b>Patch similarity maps.</b> Top: five query patches (red cross). Below: cosine similarity between each query and every patch, from low (blue) to high (red).</figcaption>
+        </figure>
+      </div>
+      <div class="pair">
+        <div>
+          <h3>Small weeds on drone images</h3>
+          <p>DINOv3 misses a small weed on bare soil that Pl@ntDINO detects. Pl@ntDINO also finds a weed inside the crop canopy that the annotators missed, which is counted as a false positive.</p>
+          <p>Gains are largest at the strict AP75 threshold, a sign of more precise boxes rather than more of them. Detecting small weeds early, including those hidden among crops, is what precision weeding needs.</p>
+        </div>
+          <figure class="fig">
+            <a class="zoom plate" href="static/images/phenobench.webp"><img src="static/images/phenobench.webp" alt="PhenoBench sugar beet image with ground truth, DINOv3 and Pl@ntDINO predictions for segmentation, plant detection and leaf detection" width="1799" height="1219" loading="lazy"></a>
+            <figcaption><b>Segmentation and detection on PhenoBench.</b> Crops in green, weeds in red.</figcaption>
+          </figure>
+      </div>
+      <div>
+        <div class="txt">
+          <h3>Disease lesions on fruit</h3>
+          <p>Both models predict one label per 16-pixel patch, so masks are coarser than the annotation, but DINOv3 misses several lesions that Pl@ntDINO covers. On average, DINOv3 keeps a small lead on the two disease segmentation datasets, possibly because it inherits its dense features from a 7B teacher.</p>
+        </div>
+          <figure class="fig">
+            <a class="zoom plate" href="static/images/plantseg.webp"><img src="static/images/plantseg.webp" alt="Apple with disease lesions: ground-truth outlines and DINOv3 and Pl@ntDINO predictions, with an enlarged region" width="2021" height="676" loading="lazy"></a>
+            <figcaption><b>Disease segmentation on PlantSeg.</b> Lesions outlined in red.</figcaption>
+          </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ USE IT ============ -->
+<style>
+.use{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:28px 56px;align-items:start}
+@media(max-width:900px){.use{grid-template-columns:minmax(0,1fr)}}
+.use p{margin:0 0 1em;max-width:58ch}
+.use ul{margin:0 0 1em;padding-left:1.1em}.use li{margin:.3em 0}
+.code{position:relative;background:#0d241a;color:#e1ece5;border-radius:12px;font:400 14px/1.6 var(--mono)}
+.code pre{margin:0;padding:22px 22px 20px}
+.code .c{color:#7fa28f}.code .s{color:#f5c443}.code .k{color:#9fd4b3}
+.copy{position:absolute;top:10px;right:10px;font:600 13.5px var(--sans);min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #3d6a54;background:#143426;color:#e1ece5;cursor:pointer}
+.copy:hover{background:#1d4a36}
+.pip{margin-bottom:12px}.pip pre{padding:14px 22px}
+</style>
+<section class="band" id="use">
+  <div class="wrap use">
+    <div>
+      <h2 class="sh">Use Pl@ntDINO</h2>
+      <p>Pl@ntDINO is a feature extractor. It returns a global image embedding and a grid of patch features, and has no classification head: train a linear probe, use k-NN, or attach a task head.</p>
+      <ul>
+        <li>Any input size that is a multiple of 16 works. The token sequence is one class token, four register tokens, then the patches.</li>
+        <li>Preprocessing uses Pl@ntNet colour statistics, not ImageNet's.</li>
+        <li>The <a href="https://github.com/ilyassmoummad/plantdino">GitHub repository</a> holds the training and evaluation code and a link to the PyTorch <code>.pth</code> checkpoint, which the evaluation code loads directly.</li>
+      </ul>
+      <p style="font-size:15px;color:var(--mut);font-family:var(--sans)">Weights are released under the <a href="https://ai.meta.com/resources/models-and-libraries/dinov3-license/">DINOv3 License</a>.</p>
+    </div>
+    <div>
+      <div class="code pip"><pre><code>pip install torch transformers pillow</code></pre></div>
+      <div class="code">
+        <button class="copy" data-copy="codeHF">Copy</button>
+<pre><code id="codeHF"><span class="k">import</span> torch
+<span class="k">from</span> PIL <span class="k">import</span> Image
+<span class="k">from</span> transformers <span class="k">import</span> AutoImageProcessor, AutoModel
+
+model_id = <span class="s">"PlantNet/plantdino-vitl-290m"</span>
+processor = AutoImageProcessor.from_pretrained(model_id)
+model = AutoModel.from_pretrained(model_id).eval()
+
+image = Image.open(<span class="s">"plant.jpg"</span>).convert(<span class="s">"RGB"</span>)
+inputs = processor(images=image, return_tensors=<span class="s">"pt"</span>)
+
+<span class="k">with</span> torch.inference_mode():
+    out = model(**inputs)
+
+embedding = out.pooler_output           <span class="c"># (1, 1024) global embedding</span>
+patches = out.last_hidden_state[:, 5:]  <span class="c"># (1, N, 1024) patch tokens</span></code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CITATION ============ -->
+<section class="band" id="citation">
+  <div class="wrap">
+    <h2 class="sh">Citation</h2>
+    <div class="code" style="max-width:860px">
+      <button class="copy" data-copy="bib">Copy</button>
+<pre><code id="bib">@misc{plantdino,
+  title={Pl@ntDINO: Learning from Crowdsourced Plant Images at Global Scale},
+  author={Ilyass Moummad and Hervé Goëau and Jean-Christophe Lombardo and Pierre Bonnet and Alexis Joly},
+  year={2026},
+  eprint={2612.30777},
+  archivePrefix={arXiv},
+  primaryClass={cs.CV},
+  url={https://arxiv.org/abs/2612.30777},
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<style>
+footer{background:var(--leaf);color:#d3e3d9;padding:56px 0 48px;font:400 15px/1.6 var(--sans)}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px 56px}
+@media(max-width:820px){footer .wrap{grid-template-columns:minmax(0,1fr)}}
+footer h2{font-size:20px;color:#fff;margin-bottom:10px}
+footer p{margin:0 0 .8em;max-width:70ch}
+footer a{color:#fff}
+</style>
+<footer>
+  <div class="wrap">
+    <div>
+      <h2>Acknowledgments</h2>
+      <p>We warmly thank Oriane Siméoni (Meta) for her careful review of this paper, her advice on its readability, and discussions on Gram anchoring, which led us to include it in our training recipe. We also thank the DINOv3 authors for releasing their paper, model weights and code.</p>
+      <p>This work was funded by the French National Research Agency (ANR) through the grant Pl@ntAgroEco 22-PEAE-0009, and by the European Commission through the BEAGLE project (Biodiversity methods for advanced monitoring at large scales), Horizon Europe grant agreement 101288886. The content reflects only the views of the authors, and the European Commission cannot be held responsible for any use of it. HPC resources of IDRIS (Jean Zay) were granted under allocation 2025-A0191011389 made by GENCI.</p>
+    </div>
+    <div>
+      <h2>Links</h2>
+      <p><a href="https://arxiv.org/abs/2612.30777">Paper on arXiv</a><br>
+      <a href="https://github.com/ilyassmoummad/plantdino">Code on GitHub</a><br>
+      <a href="https://huggingface.co/PlantNet/plantdino-vitl-290m">Model on Hugging Face</a><br>
+      <a href="https://plantnet.org">Pl@ntNet</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- hero compare slider ---------- */
+const maps=[
+  {k:'plantdino',n:'Pl@ntDINO',t:'Pl@ntDINO features',d:'<b>Pl@ntDINO.</b> Rocks and bare ground stand apart from the vegetation, and neighbouring patches of the same material share a colour.'},
+  {k:'plantdino-nogram',n:'Without Gram',t:'Pl@ntDINO w/o Gram',d:'<b>Pl@ntDINO without Gram anchoring.</b> The most detailed map, with rosettes outlined, but its patch similarities are fragmented (see Examples).'},
+  {k:'dinov3',n:'DINOv3',t:'DINOv3 features',d:'<b>DINOv3.</b> Separates rocks from vegetation, but smooth image-wide gradients dominate and the vegetation reads as one region.'},
+  {k:'bioclip2',n:'BioCLIP-2',t:'BioCLIP-2 features',d:'<b>BioCLIP-2</b> (supervised). High-frequency speckle: rocks are partly visible, individual plants are not.'},
+  {k:'plantnet-sup',n:'Pl@ntNet-Sup',t:'Pl@ntNet-Sup features',d:'<b>Pl@ntNet-Sup</b> (supervised). Periodic stripes from interpolated positional embeddings hide most of the scene.'},
+  {k:'in21k-sup',n:'ImageNet-21K',t:'IN21K-Sup features',d:'<b>ImageNet-21K supervised.</b> Speckle in which neither plants nor rocks are delineated.'}
+];
+const cmp=$('cmp'),rng=$('cmpRange'),img=$('cmpMap');
+rng.addEventListener('input',()=>cmp.style.setProperty('--p',rng.value+'%'));
+$('chips').innerHTML=maps.map((m,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===0}">${m.n}</button>`).join('');
+$('chips').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const m=maps[+b.dataset.i];
+  img.src=`static/images/plot/${m.k}.webp`;
+  img.alt=`${m.t} of the same plot, first three principal components shown as RGB`;
+  $('cmpTag').textContent=m.t;
+  $('cmpNote').innerHTML=m.d;
+  for(const c of $('chips').children)c.setAttribute('aria-pressed',c===b);
+});
+/* warm the cache for the other maps once the page is idle */
+addEventListener('load',()=>setTimeout(()=>maps.slice(1).forEach(m=>{const i=new Image();i.src=`static/images/plot/${m.k}.webp`}),1200));
+
+/* ---------- results at a glance (task-group averages from the paper's teaser figure) ---------- */
+const models=[['Pl@ntDINO','ours'],['DINOv3','ssl'],['SimDINOv2','ssl'],['BioCLIP-2','sup'],['Pl@ntNet-Sup','sup']];
+const panels=[
+  {h:'Species identification',m:'Average of 12 metrics (%)',v:[75.8,69.8,73.4,72.8,66.1],a:[64,80],ticks:[65,70,75,80]},
+  {h:'Disease identification',m:'Average of 4 metrics (%)',v:[64.7,64.4,62.8,62.2,62.5],a:[61,66],ticks:[62,64,66]},
+  {h:'Variety identification',m:'Average linear accuracy (%)',v:[75.7,73.9,74.7,64.7,66.3],a:[62,80],ticks:[65,70,75,80]},
+  {h:'Segmentation',m:'Average IoU over 4 datasets (%)',v:[64.9,65.1,63.5,55.6,61.4],a:[53,69],ticks:[55,60,65]},
+  {h:'Plant and leaf detection',m:'Average mAP on PhenoBench (%)',v:[45.4,43.9,36.2,9.9,12.9],a:[0,52],ticks:[0,20,40]},
+  {h:'Plant counting',m:'MAE on TPC-268, lower is better',v:[17.05,20.62,21.61,22.38,22.97],a:[24,15],ticks:[24,22,20,18,16],dec:2}
+];
+$('glanceGrid').innerHTML=panels.map(p=>{
+  const [a0,a1]=p.a,pos=x=>((x-a0)/(a1-a0)*100);
+  const best=p.a[1]<p.a[0]?Math.min(...p.v):Math.max(...p.v);
+  const rows=models.map(([n,c],i)=>{
+    const x=pos(p.v[i]),right=x>78;
+    const val=p.v[i].toFixed(p.dec||1);
+    return `<div class="dr ${c}"><span class="n">${n}</span><span class="t"><i style="left:${x}%"></i><em style="${right?`right:${100-x}%`:`left:${x}%`}">${p.v[i]===best&&c!=='ours'?'<b>'+val+'</b>':val}</em></span></div>`;
+  }).join('');
+  const ticks=p.ticks.map(t=>{const x=pos(t);return `<span style="position:absolute;left:${x}%;transform:translateX(${x>98?-100:x<2?0:-50}%)">${t}</span>`}).join('');
+  return `<div class="panel"><h3>${p.h}</h3><p class="m">${p.m}</p>${rows}<div class="ax"><span></span><div style="position:relative;height:1.4em">${ticks}</div></div></div>`;
+}).join('');
+
+/* ---------- findings ---------- */
+const bar=(rows,max)=>{const d=Math.max(...rows.map(r=>(String(r[1]).split('.')[1]||'').length));return rows.map(([l,v,c])=>`<div class="hr ${c||''}"><span class="l">${l}</span><span class="tr"><span class="b" style="--f:${Math.max(.01,v/max)}"></span><span class="v">${v.toFixed(d)}</span></span></div>`).join('')};
+const finds=[
+  {h:'Plant images decide recognition, not segmentation',p:'Trained from scratch on about a million images, plant data beats ImageNet-1K by 22 to 23 points on species identification, and also helps disease, variety, detection and counting. PlantCLEF2024 does not overlap the iNaturalist benchmarks, so the gain is not leakage. Segmentation moves by at most 1.1 points: spatially coherent features emerge from DINO-style training whatever the domain.',s:'Models trained from scratch for 125k iterations; Section 5.1 of the paper.',
+   c:[{cap:'Species identification, average (%)',r:[['ImageNet-1K',46.2],['iNat21-Plantae',69.5,'o'],['PlantCLEF2024',68.0,'o']],max:80},
+      {cap:'Segmentation, average IoU (%)',r:[['ImageNet-1K',62.0],['iNat21-Plantae',62.4,'o'],['PlantCLEF2024',63.1,'o']],max:80}]},
+  {h:'Automatic data rebalancing does not help',p:'Rebalancing improves SSL on uncurated web images, but on iNat21-Plantae neither hierarchical k-means subsets nor BITS reweighting beat uniform sampling, and accuracy falls as rebalancing gets stronger. A plausible reason: these methods thin out dense regions of the embedding space, which in a fine-grained domain hold the look-alike species the model must learn to separate.',s:'20-NN Top-1 on iNat21-Plantae; Section 5.2 of the paper.',
+   c:[{cap:'20-NN accuracy (%)',r:[['Uniform sampling, 1.1M',86.41,'o'],['BITS weighting, r = 2',86.08],['BITS weighting, r = 10',85.41],['BITS weighting, r = 100',81.04],['k-means subset, 800k',79.71],['k-means subset, 500k',58.14]],max:100}]},
+  {h:'Starting from DINOv3 pays off only at scale',p:'On one million plant images, a model initialized from DINOv3 ends close to one trained from scratch. Continued on hundreds of millions of plant images, it improves over DINOv3 by 5 to 6 points on species identification.',s:'Species average (%); Sections 5.3 and 6 of the paper.',
+   c:[{cap:'Species identification, average (%)',r:[['From scratch, 1M images',69.5],['From DINOv3, 1M images',69.9],['DINOv3 itself',69.8,'d'],['Pl@ntDINO: from DINOv3, 289M images',75.8,'o']],max:80}]},
+  {h:'Unvalidated queries help most where close-ups end',p:'Adding the 270M identification queries (with a five times longer schedule, so the effect is joint) improves recognition most on images unlike validated close-ups: herbarium sheets, herbarium-to-field transfer and whole vegetation plots. Retrieval improves too.',s:'Both models after Stages I and III, without Gram anchoring; Section 6.2 of the paper.',
+   c:[{cap:'Herbarium-to-field transfer, MRR (%)',r:[['Validated only (19M)',28.01],['With queries (289M)',34.53,'o']],max:40},
+      {cap:'Herbarium 2019, Top-1 (%)',r:[['Validated only (19M)',81.67],['With queries (289M)',84.70,'o']],max:100},
+      {cap:'Vegetation plots, full-image F1 (%)',r:[['Validated only (19M)',23.00],['With queries (289M)',25.83,'o']],max:40}]},
+  {h:'Long training erodes dense features, and Gram anchoring restores them',p:'The long run on Pl@ntNet-289M recognizes species better but its patch features lose local consistency: tiled plot recognition drops and disease masks over-segment. Anchoring patch similarities to a five times shorter run lifts tiled plot F1 by 14.9 points, raises segmentation IoU from 64.0 to 65.2 and cuts counting MAE from 21.61 to 17.54. On segmentation, the anchored model even surpasses its Gram teacher.',s:'Tiled multi-species F1 on PlantCLEF2025; Section 6.3 of the paper.',
+   c:[{cap:'Vegetation plots, tiled F1 (%)',r:[['DINOv3',24.38,'d'],['19M, Stage I (Gram teacher)',25.63],['289M, Stage I',20.66],['289M, + Gram anchoring',35.58,'o'],['Pl@ntDINO (+ high-res.)',32.16,'o']],max:40}]}
+];
+$('findList').innerHTML=finds.map(f=>`<div class="find"><div><h3>${f.h}</h3><p>${f.p}</p><span class="src">${f.s}</span></div><div>${f.c.map(c=>`<div class="hb"><p class="cap">${c.cap}</p>${bar(c.r,c.max)}</div>`).join('')}</div></div>`).join('');
+
+/* ---------- benchmark datasets ---------- */
+const ds=[
+  ['Species identification','iNaturalist 2018 (Plantae)','Linear, 20-NN, retrieval','Top-1, mAP@all'],
+  ['','iNaturalist 2021 (Plantae)','Linear, 20-NN, retrieval','Top-1, mAP@all'],
+  ['','PlantNet (Meta-Album Mini)','Few-shot','1/5-shot Top-1'],
+  ['','Medicinal Leaf (Meta-Album Mini)','Few-shot','1/5-shot Top-1'],
+  ['','PlantCLEF2025 vegetation plots','Linear, multi-label','Transect F1'],
+  ['','Herbarium 2019','Linear','Top-1'],
+  ['','PlantCLEF2020 (herbarium to field)','Linear','MRR'],
+  ['Disease identification','Deep-Plant-Disease','Linear, 20-NN','Top-1'],
+  ['','PlantDoc (Meta-Album Mini)','Few-shot','1/5-shot Top-1'],
+  ['Variety identification','Banana','Linear, 20-NN','Top-1 per observation'],
+  ['','Grapevine','Linear, 20-NN','Top-1 per observation'],
+  ['','Market Garden','Linear, 20-NN','Top-1 per observation'],
+  ['Dense prediction','Oilseed rape (disease)','Linear segmentation','Foreground IoU'],
+  ['','PlantSeg (disease, 116 classes)','Linear segmentation','mIoU'],
+  ['','Oxford Flowers 102','Linear segmentation','Foreground IoU'],
+  ['','PhenoBench (UAV, sugar beet)','Linear segmentation; Faster R-CNN head','mIoU; mAP'],
+  ['','TPC-268 (counting)','LOCA head, 3-shot','MAE, RMSE, R²']
+];
+$('dsTable').tBodies[0].innerHTML=ds.map(r=>`<tr${r[0]?' class="gs"':''}>${r.map((c,i)=>`<td${i===0?' class="g"':''}>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+const mt=[
+  ['Pl@ntNet-Sup','ViT-B/14','Pl@ntNet-19M, from DINOv2','Species'],
+  ['IN21K-Sup','ViT-L/32','ImageNet-21K (14M)','Classes'],
+  ['BioCLIP-2','ViT-L/14','TreeOfLife-200M (214M), from CLIP','Taxonomic text'],
+  ['SPROUT','UDiT-L (diffusion)','MCD-2.6M crop fields','None'],
+  ['SimDINOv2','ViT-L/16','Pl@ntNet-22M + ImageNet-1K','None'],
+  ['DINOv3','ViT-L/16','LVD-1689M, distilled from ViT-7B','None'],
+  ['Pl@ntDINO','ViT-L/16','Pl@ntNet-289M + ImageNet-1K, from DINOv3','None']
+];
+$('modelTable').tBodies[0].innerHTML=mt.map((r,i)=>`<tr${i===6?' style="font-weight:600;color:var(--ours)"':i<3?' style="color:var(--sup)"':''}>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+/* ---------- result tables (values from Section 7 of the paper) ---------- */
+const R=(n,c,v,dag)=>({n,c,v,dag:dag||[]});
+function table(id,groups,cols,rows,opt={}){
+  const lower=opt.lower||[],avg=opt.avg||[];
+  const ssl=rows.filter(r=>r.c!=='sup');
+  const fmt=(x,j)=>x==null?'–':x.toFixed(opt.dec&&opt.dec[j]!=null?opt.dec[j]:2);
+  const rank=cols.map((_,j)=>{
+    const vals=[...new Set(ssl.map(r=>r.v[j]).filter(x=>x!=null))].sort((a,b)=>lower.includes(j)?a-b:b-a);
+    return [vals[0],vals[1]];
+  });
+  let h='<thead>';
+  if(groups)h+='<tr class="g1"><th></th>'+groups.map(([t,s])=>`<th colspan="${s}"${t==='Avg.'?' class="avg"':''}>${t==='Avg.'?'':esc(t)}</th>`).join('')+'</tr>';
+  h+='<tr><th>Model</th>'+cols.map((c,j)=>`<th${avg.includes(j)?' class="avg"':''}>${c}</th>`).join('')+'</tr></thead><tbody>';
+  let firstSsl=true;
+  h+=rows.map(r=>{
+    let cls=r.c;
+    if(r.c!=='sup'&&firstSsl){cls+=' first-ssl';firstSsl=false}
+    return `<tr class="${cls}"><td>${esc(r.n)}</td>`+r.v.map((x,j)=>{
+      let s=fmt(x,j);
+      if(r.dag.includes(j))s+='†';
+      if(r.c!=='sup'&&x!=null){if(x===rank[j][0])s=`<b>${s}</b>`;else if(x===rank[j][1])s=`<u>${s}</u>`}
+      return `<td${avg.includes(j)?' class="avg"':''}>${s}</td>`;
+    }).join('')+'</tr>';
+  }).join('')+'</tbody>';
+  $(id).innerHTML=h;
+}
+table('tSpecies',
+  [['iNaturalist 20-NN',2],['iNaturalist linear',2],['PlantNet few-shot',2],['Medicinal Leaf few-shot',2],['Vegetation plots F1',2],['Herbarium',2],['Avg.',1]],
+  ['iNat18','iNat21','iNat18','iNat21','1-shot','5-shot','1-shot','5-shot','Tiled','Full','Specimens','To field','Avg.'],
+  [R('Pl@ntNet-Sup','sup',[74.36,82.21,84.32,87.40,67.45,85.53,94.42,99.70,12.05,11.00,77.49,17.21,66.10]),
+   R('IN21K-Sup','sup',[36.22,42.67,44.93,47.55,60.31,76.21,76.08,93.49,4.53,0.39,47.59,2.02,44.33]),
+   R('BioCLIP-2','sup',[87.13,91.46,91.77,92.80,83.16,94.86,90.17,98.10,8.97,14.44,83.95,36.99,72.82],[0,1,2,3]),
+   R('SPROUT','ssl',[9.82,7.98,21.25,22.08,14.30,24.96,66.79,83.31,0.06,0.00,50.06,0.48,25.09]),
+   R('SimDINOv2','ssl',[82.93,89.10,91.18,92.24,86.99,93.69,98.22,99.57,12.69,19.05,84.10,31.23,73.42]),
+   R('DINOv3','ssl',[74.89,83.46,85.99,88.26,73.19,87.66,95.75,99.82,24.38,17.20,79.25,27.18,69.75]),
+   R('Pl@ntDINO','ours',[85.20,89.50,91.35,92.68,89.85,93.51,98.30,99.93,32.16,22.27,83.91,30.54,75.77])],
+  {avg:[12]});
+table('tRetrieval',null,['iNat18','iNat21'],
+  [R('Pl@ntNet-Sup','sup',[39.40,31.98]),R('IN21K-Sup','sup',[16.40,12.45]),
+   R('SPROUT','ssl',[1.40,0.22]),R('SimDINOv2','ssl',[65.17,59.07]),R('DINOv3','ssl',[42.70,35.75]),R('Pl@ntDINO','ours',[68.22,61.36])]);
+table('tDisease',[['Deep-Plant-Disease',2],['PlantDoc',2],['Avg.',1]],['20-NN','Linear','1-shot','5-shot','Disease avg.'],
+  [R('Pl@ntNet-Sup','sup',[77.47,79.59,37.13,55.87,62.52]),R('IN21K-Sup','sup',[74.12,74.04,33.16,49.67,57.75]),R('BioCLIP-2','sup',[75.79,79.62,37.68,55.75,62.21]),
+   R('SPROUT','ssl',[66.99,70.10,12.54,18.92,42.14]),R('SimDINOv2','ssl',[75.81,79.39,41.22,54.90,62.83]),R('DINOv3','ssl',[77.14,79.76,42.43,58.29,64.41]),R('Pl@ntDINO','ours',[75.82,80.04,45.70,57.16,64.68])],
+  {avg:[4]});
+table('tVariety',[['20-NN',3],['Linear',3],['Avg.',1]],['Banana','Grapevine','Market Garden','Banana','Grapevine','Market Garden','Variety avg.'],
+  [R('Pl@ntNet-Sup','sup',[56.24,23.53,64.91,75.18,50.00,73.68,66.29]),R('IN21K-Sup','sup',[35.44,11.76,54.39,56.24,26.47,66.67,49.79]),R('BioCLIP-2','sup',[52.08,20.59,63.16,72.74,44.12,77.19,64.68]),
+   R('SPROUT','ssl',[19.37,0.00,47.37,38.45,8.82,63.16,36.81]),R('SimDINOv2','ssl',[58.39,32.35,64.91,79.91,70.59,73.68,74.73]),R('DINOv3','ssl',[54.52,23.53,68.42,76.18,73.53,71.93,73.88]),R('Pl@ntDINO','ours',[58.39,44.12,63.16,79.34,79.41,68.42,75.72])],
+  {avg:[6]});
+table('tDense',[['Segmentation',4],['Plant detection',2],['Leaf detection',2],['Counting',2]],['Oilseed','PlantSeg','Flowers','PhenoBench','mAP','AP75','mAP','AP75','MAE ↓','R²'],
+  [R('Pl@ntNet-Sup','sup',[45.21,41.30,81.29,77.61,19.14,20.54,6.56,3.23,22.97,0.58]),R('IN21K-Sup','sup',[35.46,33.87,72.87,67.16,26.74,26.69,19.59,12.76,28.30,0.51]),R('BioCLIP-2','sup',[42.22,31.16,76.13,72.80,16.09,17.16,3.61,1.02,22.38,0.67]),
+   R('SPROUT','ssl',[43.18,8.51,78.80,72.98,41.04,43.45,35.15,35.49,19.32,0.71]),R('SimDINOv2','ssl',[50.75,42.62,81.73,78.97,39.25,39.32,33.09,30.77,21.61,0.67]),R('DINOv3','ssl',[51.76,45.25,82.96,80.45,46.95,49.05,40.80,43.42,20.62,0.67]),R('Pl@ntDINO','ours',[50.97,43.73,83.72,81.13,48.25,51.70,42.48,46.86,17.05,0.79])],
+  {lower:[8]});
+
+/* ---------- tabs ---------- */
+const tabs=[...document.querySelectorAll('#tabs [role=tab]')];
+function sel(t){for(const x of tabs){const on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$(x.getAttribute('aria-controls')).hidden=!on}}
+tabs.forEach((t,i)=>{
+  t.addEventListener('click',()=>sel(t));
+  t.addEventListener('keydown',e=>{
+    const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+    if(d){const n=tabs[(i+d+tabs.length)%tabs.length];sel(n);n.focus();e.preventDefault()}
+  });
+});
+
+/* ---------- copy buttons ---------- */
+for(const b of document.querySelectorAll('.copy')){
+  b.addEventListener('click',async()=>{
+    const txt=$(b.dataset.copy).textContent;
+    try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}
+    catch(e){const r=document.createRange();r.selectNodeContents($(b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Press Ctrl+C'}
+    setTimeout(()=>b.textContent='Copy',1800);
+  });
+}
+}
+</script>
+</body>
+</html>

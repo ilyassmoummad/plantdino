@@ -9,6 +9,7 @@ instead of recursively scanning the dataset on every distributed rank.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 from pathlib import Path
@@ -68,15 +69,43 @@ def prepare_imagefolder(args: argparse.Namespace) -> None:
         raise FileNotFoundError(f"Expected train/test directories below {root}")
     train_classes = sorted(path.name for path in train_dir.iterdir() if path.is_dir())
     test_classes = sorted(path.name for path in test_dir.iterdir() if path.is_dir())
-    if train_classes != test_classes:
-        raise ValueError("Train and test class directories differ")
-    classes = [f"{index:05d}_{safe_name(name)}" for index, name in enumerate(train_classes)]
-    class_to_idx = {name: index for index, name in enumerate(train_classes)}
+    all_classes = sorted(set(train_classes) | set(test_classes))
+    classes = [f"{index:05d}_{safe_name(name)}" for index, name in enumerate(all_classes)]
+    class_to_idx = {name: index for index, name in enumerate(all_classes)}
     write_records(output / "train.jsonl", imagefolder_records(root, train_dir, class_to_idx))
     write_records(output / "test.jsonl", imagefolder_records(root, test_dir, class_to_idx))
     write_json(output / "classes.json", {"classes": classes, "source_classes": train_classes})
     write_json(output / "metadata.json", {"root": str(root), "train_dir": args.train_dir, "test_dir": args.test_dir})
     print(f"Prepared {output}: train/test manifests, {len(classes)} classes")
+
+
+def prepare_dpd(args: argparse.Namespace) -> None:
+    root = args.root.resolve()
+    output = args.output.resolve()
+    csv_root = root / "csv" / "default"
+    image_root = root / "A5_DPD_dataset_images"
+    rows_by_split = {}
+    train_labels = set()
+    for split, filename in (("train", "train.csv"), ("test", "test.csv")):
+        rows = []
+        with (csv_root / filename).open(encoding="latin1", newline="") as handle:
+            for row in csv.reader(handle):
+                if row and len(row) >= 7:
+                    rows.append((row[0].strip(), row[5].strip()))
+        rows_by_split[split] = rows
+        if split == "train": train_labels = {label for _, label in rows}
+    labels = sorted(train_labels)
+    class_to_idx = {label: i for i, label in enumerate(labels)}
+    for split, rows in rows_by_split.items():
+        records = []
+        for image, label in rows:
+            if label not in class_to_idx or not (image_root / image).is_file():
+                continue
+            records.append({"path": (Path("A5_DPD_dataset_images") / image).as_posix(), "label": class_to_idx[label]})
+        write_records(output / f"{split}.jsonl", records)
+    write_json(output / "classes.json", {"classes": labels})
+    write_json(output / "metadata.json", {"root": str(root), "dataset": "deep_plant_disease"})
+    print(f"Prepared {output}: DPD train/test manifests, {len(labels)} classes")
 
 
 def read_inat(root: Path, split: str) -> dict:
@@ -180,6 +209,10 @@ def parse_args() -> argparse.Namespace:
     imagefolder.add_argument("--pool-dir")
     imagefolder.add_argument("--output", type=Path, required=True)
     imagefolder.set_defaults(function=prepare_imagefolder)
+    dpd = subparsers.add_parser("dpd", help="Index the official Deep-Plant-Disease CSV release")
+    dpd.add_argument("--root", type=Path, required=True)
+    dpd.add_argument("--output", type=Path, required=True)
+    dpd.set_defaults(function=prepare_dpd)
     inat = subparsers.add_parser("inat21-plantae", help="Index original iNaturalist JSONs, filtering Plantae")
     inat.add_argument("--root", type=Path, required=True)
     inat.add_argument("--output", type=Path, required=True)
