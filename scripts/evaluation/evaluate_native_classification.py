@@ -27,19 +27,25 @@ def main():
     os.environ.setdefault("MASTER_PORT", "29501")
     dist.init_process_group("nccl", init_method="env://")
     rank, world = dist.get_rank(), dist.get_world_size(); local = int(os.environ.get("LOCAL_RANK", 0)); torch.cuda.set_device(local); device = torch.device("cuda", local)
+    print(f"[rank {rank}] distributed ready: world={world}, local={local}", flush=True)
     out = Path(a.output_dir); out.mkdir(parents=True, exist_ok=True)
     setup = DinoV3SetupArgs(config_file=a.config_file, pretrained_weights=a.checkpoint, output_dir=a.output_dir, opts=[])
     cfg = get_cfg_from_args(setup, strict=False); cfg.optim.scaling_rule = "none"; model = build_model_for_eval(cfg, a.checkpoint).to(device).eval()
+    print(f"[rank {rank}] native model ready", flush=True)
     transform = Compose([Resize(256), CenterCrop(224), ToTensor(), Normalize((0.442, 0.469, 0.326), (0.235, 0.221, 0.232))])
     train, test = ImageFolder(a.train_dir, transform=transform), ImageFolder(a.test_dir, transform=transform)
+    print(f"[rank {rank}] datasets ready: train={len(train)}, test={len(test)}", flush=True)
     if train.class_to_idx != test.class_to_idx: raise ValueError("Train/test ImageFolder class mappings differ")
     for name, dataset, limit in (("train", train, a.max_train), ("test", test, a.max_test)):
         total = min(len(dataset), limit) if limit else len(dataset); indices = list(range(rank, total, world))
         loader = DataLoader(Subset(dataset, indices), batch_size=a.batch_size, shuffle=False, num_workers=a.num_workers, pin_memory=True, persistent_workers=a.num_workers > 0, prefetch_factor=2)
         fs, ys = [], []
         with torch.inference_mode():
+            print(f"[rank {rank}] starting {name}: {len(loader)} batches", flush=True)
             for n, (images, labels) in enumerate(loader, 1):
+                if n == 1: print(f"[rank {rank}] {name}: first batch loaded", flush=True)
                 fs.append(model.forward_features(images.to(device, non_blocking=True))["x_norm_clstoken"].float().cpu()); ys.append(labels)
+                if n == 1: print(f"[rank {rank}] {name}: first batch encoded", flush=True)
                 if n % 10 == 0 or n == len(loader): print(f"[rank {rank}] {name}: {n}/{len(loader)} batches", flush=True)
         torch.save({"indices": indices, "features": torch.cat(fs), "labels": torch.cat(ys)}, out / f"{name}.rank{rank}.pt"); dist.barrier()
     if rank == 0:

@@ -25,19 +25,33 @@ def main():
     os.environ.setdefault("MASTER_PORT", "29501")
     dist.init_process_group("nccl", init_method="env://")
     rank, world = dist.get_rank(), dist.get_world_size(); local = int(os.environ.get("LOCAL_RANK", 0))
+    print(f"[rank {rank}] distributed ready: world={world}, local={local}", flush=True)
     torch.cuda.set_device(local); device = torch.device("cuda", local); out = Path(a.output_dir); out.mkdir(parents=True, exist_ok=True)
     processor, model = load_plantdino(a.model_id, device)
+    print(f"[rank {rank}] HF model ready", flush=True)
     train, test = ImageFolder(a.train_dir), ImageFolder(a.test_dir)
+    print(f"[rank {rank}] datasets ready: train={len(train)}, test={len(test)}", flush=True)
     if train.class_to_idx != test.class_to_idx: raise ValueError("Train/test ImageFolder class mappings differ")
 
     for name, dataset, limit in (("train", train, a.max_train), ("test", test, a.max_test)):
         total = min(len(dataset), limit) if limit else len(dataset); indices = list(range(rank, total, world))
-        loader = DataLoader(Subset(dataset, indices), batch_size=a.batch_size, shuffle=False, num_workers=a.num_workers,
-                            pin_memory=True, persistent_workers=a.num_workers > 0, prefetch_factor=2)
+        # Keep PIL samples as a Python list; the default collate function cannot
+        # collate PIL images. Image decoding is performed by the worker pool.
+        class ImagePaths(torch.utils.data.Dataset):
+            def __len__(self): return len(indices)
+            def __getitem__(self, j):
+                i = indices[j]
+                return load_rgb(dataset.samples[i][0]), dataset.targets[i]
+        loader = DataLoader(ImagePaths(), batch_size=a.batch_size, shuffle=False, num_workers=a.num_workers,
+                            collate_fn=lambda batch: batch, pin_memory=False,
+                            persistent_workers=a.num_workers > 0, prefetch_factor=2)
         fs, ys = [], []
-        for n, batch_indices in enumerate(loader, 1):
-            images = [load_rgb(dataset.samples[int(i)][0]) for i in batch_indices]
-            fs.append(encode_images(images, processor, model, device).float().cpu()); ys.append(torch.tensor([dataset.targets[int(i)] for i in batch_indices]))
+        print(f"[rank {rank}] starting {name}: {len(loader)} batches", flush=True)
+        for n, batch in enumerate(loader, 1):
+            if n == 1: print(f"[rank {rank}] {name}: first batch loaded", flush=True)
+            images, labels = zip(*batch)
+            fs.append(encode_images(list(images), processor, model, device).float().cpu()); ys.append(torch.tensor(labels))
+            if n == 1: print(f"[rank {rank}] {name}: first batch encoded", flush=True)
             if n % 10 == 0 or n == len(loader): print(f"[rank {rank}] {name}: {n}/{len(loader)} batches", flush=True)
         torch.save({"indices": indices, "features": torch.cat(fs), "labels": torch.cat(ys)}, out / f"{name}.rank{rank}.pt")
         dist.barrier()
