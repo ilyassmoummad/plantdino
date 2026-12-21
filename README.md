@@ -1,293 +1,241 @@
-# 🌿 Pl@ntDINO
+# Pl@ntDINO
 
-## A plant-specialized vision foundation model for biodiversity and agriculture
+<p align="center">
+  <img src="assets/figures/teaser.png" alt="Pl@ntDINO" width="920" />
+</p>
 
-Pl@ntDINO is a powerful visual foundation for the living world — built to see
-the details that make plants different. From species identification and disease
-recognition to herbarium analysis, vegetation plots, segmentation, detection,
-and counting, it turns one model into a versatile engine for plant science.
+<p align="center"><b>Learning from crowdsourced plant images at global scale.</b><br />
+A plant-specialized vision foundation model for biodiversity, ecology, and agriculture.</p>
 
-Trained with plant imagery and a plant-specialized recipe built on
-[DINOv3](https://github.com/facebookresearch/dinov3), Pl@ntDINO brings
-fine-grained botanical knowledge to self-supervised vision. Its features are
-ready for biodiversity monitoring, ecological research, agriculture, and any
-plant task where labels are scarce and visual detail matters.
+<p align="center">
+  <a href="https://arxiv.org/abs/2612.30777"><img src="https://img.shields.io/badge/arXiv-paper-b31b1b?logo=arxiv&logoColor=white" alt="Paper" /></a>
+  <a href="https://huggingface.co/PlantNet/plantdino-vitl-290m"><img src="https://img.shields.io/badge/Hugging%20Face-model-ffcc4d?logo=huggingface&logoColor=black" alt="Model" /></a>
+  <a href="https://ilyassmoummad.github.io/plantdino/"><img src="https://img.shields.io/badge/project%20page-Pl%40ntDINO-2ea44f?logo=github&logoColor=white" alt="Project page" /></a>
+  <a href="https://github.com/facebookresearch/dinov3"><img src="https://img.shields.io/badge/based%20on-DINOv3-555?logo=github&logoColor=white" alt="DINOv3" /></a>
+</p>
 
-> **One model. Any plant vision task.**
+Pl@ntDINO is a ViT-L/16 foundation model trained on 289 million images from
+the Pl@ntNet platform. It transfers across species and disease identification,
+herbarium analysis, vegetation plots, segmentation, detection, and counting—
+without a fixed taxonomy or task-specific head.
 
-**Paper:** [Pl@ntDINO: Learning from Crowdsourced Plant Images at Global Scale](https://arxiv.org/abs/2612.30777)  
-**Model:** [PlantNet/plantdinov3-vitl-290m](https://huggingface.co/PlantNet/plantdinov3-vitl-290m)  
+The model continues DINOv3 self-supervised learning on plant images with
+plant-domain preprocessing, Gram anchoring, and high-resolution adaptation.
 
-![Pl@ntDINO benchmark overview](assets/figures/teaser.png)
+**[Project page](https://ilyassmoummad.github.io/plantdino/) · [Paper](https://arxiv.org/abs/2612.30777) · [Hugging Face model](https://huggingface.co/PlantNet/plantdino-vitl-290m)**
 
-The repository does not contain any dataset or model weights. Follow the
-licenses and terms of each dataset before downloading or redistributing it.
+![Training overview](assets/figures/dino_overview.png)
 
-## Overview
-
-Plants are not a generic image domain. Fine-grained species cues can be tiny,
-occluded, seasonal, and concentrated in leaves, flowers, fruits, stems, or
-textures. Pl@ntDINO is a reusable feature extractor for this setting—not a
-closed species classifier.
-
-The released ViT-L/16 model provides:
-
-- a 1024-dimensional global embedding for retrieval, similarity search,
-  classification, and few-shot recognition; and
-- dense patch tokens for segmentation, detection, and counting heads.
-
-There is no fixed taxonomy or classification head. Attach the small supervised
-head that matches your task, or use the frozen embeddings directly.
-
-## Method
-
-Pl@ntDINO adapts DINOv3 self-supervised learning to plant imagery with
-plant-domain data, normalization, augmentations, and a dense-feature recovery
-recipe. The training setup combines global and local crops with teacher-student
-self-distillation and is designed to transfer from whole-plant recognition to
-dense prediction.
-
-![Pl@ntDINO self-supervised training overview](assets/figures/dino_overview.png)
-
-## Plant data and tasks
-
-The model is evaluated across the visual problems that arise in plant science:
-species, variety, and disease identification; plant and leaf segmentation;
-detection; and counting.
-
-![Plant datasets and downstream tasks](assets/figures/data.png)
-
-## Install
+## Installation
 
 ```bash
+git clone https://github.com/ilyassmoummad/plantdino.git
+cd plantdino
 micromamba env create -f conda.yaml
 micromamba activate dinov3
 pip install -r requirements.txt
 export PYTHONPATH="$PWD"
 ```
 
-The evaluation helpers use the private Hugging Face model
-`PlantNet/plantdinov3-vitl-290m` through Transformers:
+## Download the released checkpoint
+
+For reproducible evaluation, download the PyTorch checkpoint:
+
+**[Download Pl@ntDINO ViT-L/16 weights](https://drive.google.com/file/d/1LJtmrv9SBHIvn5MJM4PHU57q95foAoqN/view?usp=sharing)**
+
+Keep weights outside the repository:
 
 ```bash
-huggingface-cli login
-# or export HF_TOKEN=...
+python3 -m pip install gdown
+export CHECKPOINT_DIR="/path/to/checkpoints"
+mkdir -p "$CHECKPOINT_DIR"
+python3 -m gdown 1LJtmrv9SBHIvn5MJM4PHU57q95foAoqN \
+  -O "$CHECKPOINT_DIR/plantdino-vitl-290m.pth"
+export CHECKPOINT="$CHECKPOINT_DIR/plantdino-vitl-290m.pth"
 ```
 
-### Extract Pl@ntDINO features
+## Load the checkpoint
+
+```python
+import torch
+from torchvision.transforms import CenterCrop, Compose, Normalize, Resize, ToTensor
+from dinov3.configs import DinoV3SetupArgs
+from dinov3.configs.config import get_cfg_from_args
+from dinov3.models import build_model_for_eval
+
+checkpoint = "/path/to/plantdino-vitl-290m.pth"
+config_file = "dinov3/configs/train/vitl_plantclef_pretrain.yaml"
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+setup = DinoV3SetupArgs(config_file=config_file, pretrained_weights=checkpoint, output_dir="", opts=[])
+cfg = get_cfg_from_args(setup, strict=False)
+cfg.optim.scaling_rule = "none"
+model = build_model_for_eval(cfg, checkpoint).to(device).eval()
+preprocess = Compose([Resize(256), CenterCrop(224), ToTensor(), Normalize((0.442, 0.469, 0.326), (0.235, 0.221, 0.232))])
+
+image = preprocess(image).unsqueeze(0).to(device)
+with torch.inference_mode():
+    features = model.forward_features(image)
+global_embedding = features["x_norm_clstoken"]
+patch_tokens = features["x_norm_patchtokens"]
+```
+
+The global embedding and patch tokens have dimension 1024. The public benchmark
+uses this direct checkpoint path; it does not require internet access.
+
+## Hugging Face model
+
+For convenient Transformers-based feature extraction, use
+[PlantNet/plantdino-vitl-290m](https://huggingface.co/PlantNet/plantdino-vitl-290m):
 
 ```python
 import torch
 from transformers import AutoImageProcessor, AutoModel
 from transformers.image_utils import load_image
 
-model_id = "PlantNet/plantdinov3-vitl-290m"
+model_id = "PlantNet/plantdino-vitl-290m"
 processor = AutoImageProcessor.from_pretrained(model_id)
-
 device = "cuda" if torch.cuda.is_available() else "cpu"
 model = AutoModel.from_pretrained(model_id).to(device).eval()
-
-image = load_image(
-    "https://raw.githubusercontent.com/plantnet/PlantNet-300K/main/images/1.jpg"
-)
+image = load_image("https://raw.githubusercontent.com/plantnet/PlantNet-300K/main/images/1.jpg")
 inputs = processor(images=image, return_tensors="pt")
 inputs = {key: value.to(device) for key, value in inputs.items()}
-
 with torch.inference_mode():
     outputs = model(**inputs)
-
 global_embedding = outputs.pooler_output
-patch_tokens = outputs.last_hidden_state[:, 1 + model.config.num_register_tokens :]
-
-print(global_embedding.shape)  # (1, 1024)
-print(patch_tokens.shape)       # (1, N, 1024)
+patch_tokens = outputs.last_hidden_state[:, 1 + model.config.num_register_tokens:]
 ```
 
-For a square input with side length `S`, the patch grid is `(S / 16) ×
-(S / 16)`. A 512×512 input therefore produces 1024 patch tokens. Use
-`global_embedding` with cosine similarity or a linear probe; reshape
-`patch_tokens` into a spatial feature map for dense prediction.
+## Evaluation
 
-```python
-import torch.nn.functional as F
-
-normalized = F.normalize(global_embedding, dim=-1)
-cosine_similarity = normalized @ normalized.T
-```
-
-The model page contains the release metadata and this usage pattern:
-[PlantNet/plantdinov3-vitl-290m](https://huggingface.co/PlantNet/plantdinov3-vitl-290m).
-
-## Native checkpoint for evaluation
-
-For dataset evaluation, download the native Pl@ntDINO checkpoint from
-[Google Drive](https://drive.google.com/file/d/1LJtmrv9SBHIvn5MJM4PHU57q95foAoqN/view?usp=sharing).
-It avoids the Hugging Face preprocessing and conversion overhead.
-
-Keep the checkpoint outside the repository:
+Evaluation is: download the official data outside the repository, prepare a
+manifest once, then run the checkpoint evaluator.
 
 ```bash
-export CHECKPOINT_DIR="${CHECKPOINT_DIR:?Set CHECKPOINT_DIR to an external checkpoint directory}"
-mkdir -p "$CHECKPOINT_DIR"
-python3 -m pip install --user gdown
-python3 -m gdown 1LJtmrv9SBHIvn5MJM4PHU57q95foAoqN \
-  -O "$CHECKPOINT_DIR/plantdinov3-vitl-290m.pth"
+export CHECKPOINT="/path/to/plantdino-vitl-290m.pth"
+export CONFIG_FILE="dinov3/configs/train/vitl_plantclef_pretrain.yaml"
+export BENCHMARK_DATA="/path/to/plantdino_benchmark_data"
+export EVAL_ROOT="/path/to/plantdino_eval"
 ```
 
-On Jean-Zay, the same checkpoint is already referenced at:
-
-```text
-$SCRATCH_oyu/dinov3_output/plantnet_imagenet_curated/vitl_highres_gram_32nodes/eval/training_29999/teacher_checkpoint.pth
-```
-
-Use it with the native evaluator by passing the checkpoint and the matching
-dataset paths. For example:
-
-```bash
-torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
-  --config-file dinov3/configs/train/vitl_plantclef_pretrain.yaml \
-  --checkpoint "$CHECKPOINT_DIR/plantdinov3-vitl-290m.pth" \
-  --train-dir "$INAT21_ROOT/train" \
-  --test-dir "$INAT21_ROOT/val" \
-  --output-dir "$EVAL_ROOT/inat21_native"
-```
-
-## Pretrain from scratch on PlantCLEF
-
-PlantCLEF 2024, 2025, and 2026 use the same single-plant training set for this
-recipe. Obtain the official training release and arrange it as:
-
-```text
-$PLANTCLEF_ROOT/
-├── PlantCLEF2024singleplanttrainingdata.csv
-└── images_max_side_800/
-    └── <species_id>/<image_name>.jpg
-```
-
-The official [PlantCLEF 2024 page](https://www.imageclef.org/PlantCLEF2024)
-links the max-side-800 archive and metadata. The archive is large, so download
-it on the storage system where training will run; for the public 2024 release
-the direct archive is:
-
-```bash
-mkdir -p "$PLANTCLEF_ROOT"
-wget -c \
-  "https://lab.plantnet.org/LifeCLEF/PlantCLEF2024/single_plant_training_data/PlantCLEF2024singleplanttrainingdata.tar" \
-  -O "$PLANTCLEF_ROOT/PlantCLEF2024singleplanttrainingdata.tar"
-tar -xf "$PLANTCLEF_ROOT/PlantCLEF2024singleplanttrainingdata.tar" \
-  -C "$PLANTCLEF_ROOT"
-```
-
-If the archive is unavailable to your account, download the metadata from the
-same official directory and retrieve the permitted image files using its
-`image_backup_url` field. Do not mix the min-side and max-side releases in one
-run.
-
-Validate the CSV and image paths before launching distributed training:
-
-```bash
-python scripts/prepare_plantclef2025.py --root "$PLANTCLEF_ROOT"
-```
-
-The from-scratch ViT-L/16 recipe is
-[`dinov3/configs/train/vitl_plantclef_pretrain.yaml`](dinov3/configs/train/vitl_plantclef_pretrain.yaml).
-Override the dataset and output paths at launch time:
-
-```bash
-python -m dinov3.run.submit dinov3/train/train.py \
-  --nodes 4 \
-  --config-file dinov3/configs/train/vitl_plantclef_pretrain.yaml \
-  --output-dir "$OUTPUT_DIR" \
-  train.dataset_path="PlantCLEF2025:split=TRAIN:root=$PLANTCLEF_ROOT"
-```
-
-The plant defaults are mean `(0.442, 0.469, 0.326)` and standard deviation
-`(0.235, 0.221, 0.232)`. Training uses plant-focused color jitter,
-posterization, small affine changes, and horizontal flips. Gaussian blur is not
-part of the augmentation pipeline.
-
-## Evaluation benchmarks
-
-Every benchmark has two explicit stages: prepare the dataset once, then run
-the evaluator from the prepared manifest. Keep the dataset and generated
-manifests outside this repository. This avoids repeated recursive scans on
-distributed workers and makes the exact evaluation input reproducible.
-
-All benchmark evaluations use a Pl@ntDINO checkpoint and the same prepared
-manifests. Use `--max-*` options for a quick smoke test before running a full
-benchmark.
-
-| Task | Dataset | Entry point | Main result |
+| Application | Dataset | Entry point | Metric |
 | --- | --- | --- | --- |
-| Species classification | iNaturalist 2021 Plantae | `evaluate_inat21_plantae.py` | top-1/top-5 |
-| Species classification | Herbarium 2019 | `evaluate_herbarium2019.py` | top-1/top-5 |
-| Disease classification | Deep-Plant-Disease (DPD) | `evaluate_dpd.py` | top-1/top-5 |
-| 1/5-shot classification | Meta-Album PlantNet, Medicinal Leaf, PlantDoc | `evaluate_meta_album.py` | mean top-1/std |
-| Disease segmentation | PlantSeg | `evaluate_plantseg.py` | patch-token mIoU |
-| Semantic segmentation | PhenoBench | `evaluate_phenobench_segmentation.py` | patch-token mIoU |
-| Detection smoke baseline | PhenoBench | `evaluate_phenobench_detection.py` | patch objectness IoU |
-| Counting | TPC-268 | `evaluate_tpc268.py` | MAE/RMSE |
+| Species identification | iNaturalist 2021 Plantae | `evaluate_inat21_plantae.py` | Top-1 / Top-5 |
+| Species identification | Herbarium 2019 | `evaluate_herbarium2019.py` | Top-1 / Top-5 |
+| Disease identification | Deep-Plant-Disease | `evaluate_dpd.py` | Top-1 / Top-5 |
+| Few-shot species identification | Meta-Album PlantNet, Medicinal Leaf, PlantDoc | `evaluate_meta_album.py` | 1/5-shot Top-1 |
+| Plant segmentation | PlantSeg | `evaluate_plantseg.py` | mIoU |
+| Crop-vs-weed segmentation | PhenoBench | `evaluate_phenobench_segmentation.py` | mIoU |
+| Leaf / plant detection | PhenoBench | `evaluate_phenobench_detection.py` | patch-objectness IoU |
+| Plant counting | TPC-268 | `scripts/evaluation/evaluate_tpc268.py` | MAE / RMSE / R² |
 
-Run the commands below from the repository root and pass each dataset’s
-external location through the corresponding path argument or environment
-variable.
+### iNaturalist 2021 Plantae
 
-### Prepare classification datasets
+Download the [official iNaturalist 2021 release](https://github.com/visipedia/inat_comp/tree/master/2021).
+The root contains `train/`, `val/`, `train.json`, and `val.json`.
 
-For an existing ImageFolder-style dataset, create the manifests once:
+```bash
+python scripts/prepare_benchmark.py inat21-plantae --root "$INAT21_ROOT" \
+  --output "$BENCHMARK_DATA/inat21_plantae"
+torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
+  --config-file "$CONFIG_FILE" --checkpoint "$CHECKPOINT" \
+  --data-root "$INAT21_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/inat21_plantae/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/inat21_plantae/test.jsonl" \
+  --output-dir "$EVAL_ROOT/inat21"
+```
+
+### Species identification · Herbarium 2019
+
+Download [Herbarium 2019](https://github.com/visipedia/herbarium_comp/blob/master/2019/README_2019.md)
+and use its `small-train/` and `small-validation/` release.
 
 ```text
-$TASK_ROOT/
-├── train/<class_name>/*.jpg
-└── val/<class_name>/*.jpg
+Herbarium2019/
+├── categories.txt
+├── small-train/
+└── small-validation/
 ```
 
+Prepare and evaluate Herbarium 2019:
+
 ```bash
-BENCHMARK_DATA="$SCRATCH_oyu/plantdino_benchmark_data"
-
 python scripts/prepare_benchmark.py imagefolder \
-  --root "$INAT21_ROOT" --train-dir train --test-dir val \
-  --output "$BENCHMARK_DATA/inat21_plantae"
+  --root "$HERBARIUM_ROOT" \
+  --train-dir small-train/small-train \
+  --test-dir small-validation/small-validation \
+  --output "$BENCHMARK_DATA/herbarium2019"
 
-python scripts/prepare_benchmark.py imagefolder \
-  --root "$HERBARIUM_ROOT" --train-dir small-train \
-  --test-dir small-validation --output "$BENCHMARK_DATA/herbarium2019"
+torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
+  --config-file "$CONFIG_FILE" --checkpoint "$CHECKPOINT" \
+  --data-root "$HERBARIUM_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/herbarium2019/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/herbarium2019/test.jsonl" \
+  --output-dir "$EVAL_ROOT/herbarium2019"
+```
 
-python scripts/prepare_benchmark.py imagefolder \
-  --root "$DPD_IMAGEFOLDER" --train-dir train --test-dir test \
+### Disease identification · Deep-Plant-Disease
+
+Download [Deep-Plant-Disease](https://doi.org/10.1145/3746027.3758192). Its
+official release contains the images and CSV metadata below; do not convert it
+to an arbitrary ImageFolder layout.
+
+```text
+deep-plant-disease/
+├── A5_DPD_dataset_images/
+└── csv/default/{train.csv,test.csv}
+```
+
+Prepare and evaluate:
+
+```bash
+python scripts/prepare_benchmark.py dpd \
+  --root "$DPD_ROOT" \
   --output "$BENCHMARK_DATA/dpd"
+
+torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
+  --config-file "$CONFIG_FILE" --checkpoint "$CHECKPOINT" \
+  --data-root "$DPD_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/dpd/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/dpd/test.jsonl" \
+  --output-dir "$EVAL_ROOT/dpd"
 ```
 
-For the original iNaturalist 2021 release, the preparation command filters
-the JSON annotations to `kingdom == Plantae` directly; no symlinked ImageFolder
-copy is required:
+### Few-shot species identification · Meta-Album
 
-```bash
-python scripts/prepare_benchmark.py inat21-plantae \
-  --root "$INAT21_ROOT" --output "$BENCHMARK_DATA/inat21_plantae"
+Download the Mini releases from [Meta-Album](https://meta-album.github.io/)
+through OpenML:
+
+```text
+$METAALBUM_ROOT/44293/PLT_NET_Mini
+$METAALBUM_ROOT/44299/MED_LF_Mini
+$METAALBUM_ROOT/44303/PLT_DOC_Mini
 ```
 
-The command writes `train.jsonl`, `test.jsonl`, `classes.json`, and
-`metadata.json`. The JSONL paths are relative to `--root`, so the data can
-remain on separate storage from the code.
-
-For Meta-Album, index each Mini ImageFolder pool once:
+Each release must contain its official `metadata.csv` or `labels.csv`. Prepare
+and evaluate, for example:
 
 ```bash
-python scripts/prepare_benchmark.py imagefolder \
-  --root "$METAALBUM_ROOT/PLT_NET_Mini" --pool-dir . \
+python scripts/prepare_benchmark.py meta-album \
+  --root "$METAALBUM_ROOT/44293/PLT_NET_Mini" \
   --output "$BENCHMARK_DATA/metaalbum_plantnet"
-
-python scripts/prepare_benchmark.py imagefolder \
-  --root "$METAALBUM_ROOT/MED_LF_Mini" --pool-dir . \
-  --output "$BENCHMARK_DATA/metaalbum_med_leaf"
-
-python scripts/prepare_benchmark.py imagefolder \
-  --root "$METAALBUM_ROOT/PLT_DOC_Mini" --pool-dir . \
-  --output "$BENCHMARK_DATA/metaalbum_plantdoc"
+python scripts/evaluation/evaluate_meta_album.py \
+  --dataset plantnet --data-root "$METAALBUM_ROOT/44293/PLT_NET_Mini" \
+  --manifest "$BENCHMARK_DATA/metaalbum_plantnet/pool.jsonl" \
+  --checkpoint "$CHECKPOINT" --config-file "$CONFIG_FILE"
 ```
 
-For PlantSeg and PhenoBench, prepare paired image/mask manifests once:
+Repeat the same two commands with `44299/MED_LF_Mini` and
+`44303/PLT_DOC_Mini`, changing `--dataset` to `med_leaf` and `plantdoc` and
+the output directory accordingly.
+
+### Plant segmentation · PlantSeg
+
+PlantSeg is available from its [Zenodo record](https://doi.org/10.5281/zenodo.17719108):
+
+```text
+plantsegv3/images/{train,val,test}
+plantsegv3/annotations/{train,val,test}
+```
 
 ```bash
 python scripts/prepare_benchmark.py paired \
@@ -296,193 +244,124 @@ python scripts/prepare_benchmark.py paired \
   --test-images images/test --test-masks annotations/test \
   --output "$BENCHMARK_DATA/plantseg"
 
+python scripts/evaluation/evaluate_plantseg.py \
+  --data-root "$PLANTSEG_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/plantseg/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/plantseg/test.jsonl" \
+  --checkpoint "$CHECKPOINT" --config-file "$CONFIG_FILE" \
+  --classes 116
+```
+
+### Crop-vs-weed segmentation · PhenoBench
+
+```bash
 python scripts/prepare_benchmark.py paired \
   --root "$PHENOBENCH_ROOT" \
   --train-images train/images --train-masks train/semantics \
   --test-images val/images --test-masks val/semantics \
   --output "$BENCHMARK_DATA/phenobench_semantics"
-```
 
-### Run classification evaluations
-
-Checkpoint evaluation:
-
-```bash
-torchrun --nproc_per_node=1 scripts/evaluation/evaluate_classification.py \
-  --config-file dinov3/configs/train/vitl_plantclef_pretrain.yaml \
-  --checkpoint "$CHECKPOINT" \
-  --data-root "$INAT21_ROOT" \
-  --train-manifest "$BENCHMARK_DATA/inat21_plantae/train.jsonl" \
-  --test-manifest "$BENCHMARK_DATA/inat21_plantae/test.jsonl" \
-  --output-dir "$EVAL_ROOT/inat21_native"
-```
-
-On a Slurm allocation, replace `torchrun` with the repository's distributed
-launcher or run the same command under `srun`; the evaluator reads `SLURM_*`
-rank variables.
-
-Every task evaluator requires `--checkpoint "$CHECKPOINT" --config-file
-dinov3/configs/train/vitl_plantclef_pretrain.yaml`. The checkpoint is loaded
-directly by the repository model implementation; no Hugging Face model or
-internet access is needed for evaluation.
-
-```bash
-python scripts/evaluation/evaluate_inat21_plantae.py \
-  --data-root "$INAT21_ROOT" \
-  --train-manifest "$BENCHMARK_DATA/inat21_plantae/train.jsonl" \
-  --test-manifest "$BENCHMARK_DATA/inat21_plantae/test.jsonl" \
-  --output-dir "$EVAL_ROOT/inat21"
-
-python scripts/evaluation/evaluate_herbarium2019.py \
-  --data-root "$HERBARIUM_ROOT" \
-  --train-manifest "$BENCHMARK_DATA/herbarium2019/train.jsonl" \
-  --test-manifest "$BENCHMARK_DATA/herbarium2019/test.jsonl" \
-  --output-dir "$EVAL_ROOT/herbarium2019"
-
-python scripts/evaluation/evaluate_dpd.py \
-  --data-root "$DPD_IMAGEFOLDER" \
-  --train-manifest "$BENCHMARK_DATA/dpd/train.jsonl" \
-  --test-manifest "$BENCHMARK_DATA/dpd/test.jsonl" \
-  --output-dir "$EVAL_ROOT/dpd"
-```
-
-For DPD, the original release is CSV-backed. Convert its
-`A5_DPD_dataset_images/` plus `csv/default/{train,test}.csv` into the ImageFolder
-layout above, preserving the disease label as the class directory name.
-
-### Few-shot Meta-Album
-
-Meta-Album exposes the balanced Mini releases through OpenML. Download the
-PlantNet, Medicinal Leaf, and PlantDoc datasets, then point the script at the
-ImageFolder pool for each dataset:
-
-```bash
-python -m pip install openml
-python - <<'PY'
-import openml
-for dataset_id in (44293, 44299, 44303):
-    dataset = openml.datasets.get_dataset(
-        dataset_id, download_data=True, download_all_files=True
-    )
-    print(dataset.name, dataset.data_file)
-PY
-
-python scripts/evaluation/evaluate_meta_album.py \
-  --dataset plantnet --data-root "$METAALBUM_ROOT/PLT_NET_Mini" \
-  --manifest "$BENCHMARK_DATA/metaalbum_plantnet/pool.jsonl"
-python scripts/evaluation/evaluate_meta_album.py \
-  --dataset med_leaf --data-root "$METAALBUM_ROOT/MED_LF_Mini" \
-  --manifest "$BENCHMARK_DATA/metaalbum_med_leaf/pool.jsonl"
-python scripts/evaluation/evaluate_meta_album.py \
-  --dataset plantdoc --data-root "$METAALBUM_ROOT/PLT_DOC_Mini" \
-  --manifest "$BENCHMARK_DATA/metaalbum_plantdoc/pool.jsonl"
-```
-
-The evaluator samples 1 or 5 support images per class and uses the remaining
-images as queries. Repeat the official protocol with `--tries`.
-
-### PlantSeg and PhenoBench segmentation
-
-Both segmentation helpers expect matching image and mask stems:
-
-```text
-images/<split>/sample_001.jpg
-masks/<split>/sample_001.png
-```
-
-PlantSeg:
-
-```bash
-python scripts/evaluation/evaluate_plantseg.py \
-  --data-root "$PLANTSEG_ROOT" \
-  --train-manifest "$BENCHMARK_DATA/plantseg/train.jsonl" \
-  --test-manifest "$BENCHMARK_DATA/plantseg/test.jsonl" \
-  --classes 2
-```
-
-PhenoBench semantic masks are under `semantics/`; map partial crop/weed labels
-3/4 to crop/weed 1/2 if you want the official three-class protocol before
-running:
-
-```bash
 python scripts/evaluation/evaluate_phenobench_segmentation.py \
   --data-root "$PHENOBENCH_ROOT" \
   --train-manifest "$BENCHMARK_DATA/phenobench_semantics/train.jsonl" \
   --test-manifest "$BENCHMARK_DATA/phenobench_semantics/test.jsonl" \
+  --checkpoint "$CHECKPOINT" --config-file "$CONFIG_FILE" \
   --classes 3
 ```
 
-For a quick detection smoke test, use binary instance masks such as
-`plant_instances/`:
+### Leaf / plant detection · PhenoBench
+
+PhenoBench detection smoke evaluation:
 
 ```bash
+python scripts/prepare_benchmark.py paired \
+  --root "$PHENOBENCH_ROOT" \
+  --train-images train/images --train-masks train/plant_instances \
+  --test-images val/images --test-masks val/plant_instances \
+  --output "$BENCHMARK_DATA/phenobench_plant_detection"
+
 python scripts/evaluation/evaluate_phenobench_detection.py \
-  --train-images "$PHENOBENCH_ROOT/train/images" \
-  --train-masks "$PHENOBENCH_ROOT/train/plant_instances" \
-  --test-images "$PHENOBENCH_ROOT/val/images" \
-  --test-masks "$PHENOBENCH_ROOT/val/plant_instances"
+  --data-root "$PHENOBENCH_ROOT" \
+  --train-manifest "$BENCHMARK_DATA/phenobench_plant_detection/train.jsonl" \
+  --test-manifest "$BENCHMARK_DATA/phenobench_plant_detection/test.jsonl" \
+  --checkpoint "$CHECKPOINT" --config-file "$CONFIG_FILE"
 ```
 
-This is deliberately a lightweight patch-objectness baseline. Use the official
-PhenoBench devkit and the full DINOv3 detection head when reporting the dataset's
-COCO-style AP metrics.
+The detection script is a lightweight patch-objectness evaluation. Use the
+official PhenoBench evaluation code for the published COCO-style detection
+metrics.
 
-### TPC-268 counting
+### Plant counting · TPC-268
 
-The existing generic counter consumes CSV manifests with `image` and `count`
-columns:
+Download TPC-268 from the [official repository](https://github.com/tiny-smart/TPC-268).
+The official protocol uses:
 
 ```text
-image,count
-Genus_species/leaf/image_001.jpg,12
+TPC-268/
+TPC-268-extra/splits/tpc268_{train,val,test}.txt
+TPC-268-extra/annotations/tpc268_annotations.json
+TPC-268-extra/density_maps_512/
 ```
 
-Download the official TPC-268 archive, put the images below one root, and run:
+Keep these files intact; do not replace the official exemplar protocol with
+generic `train.csv`/`test.csv` files.
+
+TPC-268 is evaluated with its official exemplar-guided LOCA protocol. The
+repository provides the checkpoint-compatible LOCA runner. Run it from the
+repository root:
 
 ```bash
 python scripts/evaluation/evaluate_tpc268.py \
-  --train-csv "$TPC_ROOT/train.csv" \
-  --test-csv "$TPC_ROOT/test.csv" \
-  --image-root "$TPC_ROOT"
+  --config-file "$CONFIG_FILE" \
+  --checkpoint "$CHECKPOINT" \
+  --root "$TPC268_ROOT" \
+  --extra "$TPC268_EXTRA" \
+  --output-dir "$EVAL_ROOT/tpc268" \
+  --image-size 512 \
+  --batch-size 1 \
+  --num-workers 8 \
+  --num-objects 3 \
+  --epochs 200 \
+  --learning-rate 1e-4
 ```
 
-Create the two count manifests from the official
-`splits/` and `annotations/tpc268_annotations.json` files.
+Set the dataset locations before running:
 
-## Dataset download sources
+```bash
+export TPC268_ROOT="/path/to/TPC-268"
+export TPC268_EXTRA="/path/to/TPC-268-extra"
+```
 
-Use the official source for each benchmark:
+The runner reads `splits/tpc268_{train,val,test}.txt`,
+`annotations/tpc268_annotations.json`, and `density_maps_512/`, then reports
+validation and test MAE, RMSE, and R². Do not replace this protocol with the
+generic image-level regression helper.
 
-- [iNaturalist 2021 competition release](https://github.com/visipedia/inat_comp/tree/master/2021)
-  — download the train/validation images and JSON metadata, then keep only
-  categories whose `kingdom` is `Plantae`.
-- [PlantCLEF 2024 training release](https://www.imageclef.org/PlantCLEF2024)
-  — the max-side-800 single-plant archive and metadata used by the training
-  recipe above; the 2025/2026 pages document the same training-set lineage.
-- [Herbarium 2019 FGVC6 instructions](https://github.com/visipedia/herbarium_comp/blob/master/2019/README_2019.md)
-  — Kaggle dataset slug: `google/herbarium-2019-fgvc6`.
-- [Deep-Plant-Disease dataset record](https://doi.org/10.1145/3746027.3758192)
-  — extract the image directory and CSVs described above.
-- [Meta-Album dataset page](https://meta-album.github.io/)
-  — download through OpenML; the page documents the dataset IDs and Mini
-  releases.
-- [PlantSeg dataset record](https://doi.org/10.5281/zenodo.17719108)
-  — access may require accepting the dataset's terms; use its published split
-  and annotation directories.
-- [PhenoBench dataset page](https://www.phenobench.org/dataset.html)
-  — download `PhenoBench-v110.zip` and verify its published MD5 before
-  extracting.
-- [TPC-268 official repository](https://github.com/tiny-smart/TPC-268)
-  — download from the linked Hugging Face or Google Drive release and retain
-  the repository's `annotations/` and `splits/` files.
+## Training from scratch on PlantCLEF
 
-Do not commit downloaded data, access tokens, checkpoints, or generated
-features. Extend `.gitignore` locally if your data directories are inside the
-repository.
+PlantCLEF 2024, 2025, and 2026 share the single-plant training-set lineage.
+Download the official release from the [PlantCLEF page](https://www.imageclef.org/PlantCLEF2024):
+
+```text
+PLANTCLEF_ROOT/
+├── PlantCLEF2024singleplanttrainingdata.csv
+└── images_max_side_800/<species_id>/<image>.jpg
+```
+
+```bash
+python scripts/prepare_plantclef2025.py --root "$PLANTCLEF_ROOT"
+python -m dinov3.run.submit dinov3/train/train.py \
+  --nodes 4 --config-file dinov3/configs/train/vitl_plantclef_pretrain.yaml \
+  --output-dir "$OUTPUT_DIR" \
+  train.dataset_path="PlantCLEF2025:split=TRAIN:root=$PLANTCLEF_ROOT"
+```
+
+The plant recipe uses plant-domain normalization and augmentations. Gaussian
+blur is intentionally absent from the plant transform pipeline.
+
+![Plant datasets and tasks](assets/figures/data.png)
 
 ## Citation
-
-If Pl@ntDINO contributes to your research, please cite the paper:
 
 ```bibtex
 @misc{plantdino,
@@ -495,6 +374,3 @@ If Pl@ntDINO contributes to your research, please cite the paper:
       url={https://arxiv.org/abs/2612.30777},
 }
 ```
-
-Please also cite [DINOv3](https://arxiv.org/abs/2508.10104) and the datasets
-used in your experiments.
